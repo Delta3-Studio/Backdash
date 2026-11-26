@@ -8,7 +8,7 @@
     <PackageIcon>logo.png</PackageIcon>
     <CheckEolTargetFramework>false</CheckEolTargetFramework>
     <IncludeSymbols>true</IncludeSymbols>
-    <WarningsAsErrors>CS8600;CS8602;CS8603;CS8604;CS8625;CS8618;CS8620</WarningsAsErrors>
+    <WarningsAsErrors>CS8600;CS8602;CS8603;CS8604;CS8625;CS8618;CS8620;CS0219</WarningsAsErrors>
     <EmbedUntrackedSources>true</EmbedUntrackedSources>
     <AllowedOutputExtensionsInPackageBuildOutputFolder>$(AllowedOutputExtensionsInPackageBuildOutputFolder);.pdb</AllowedOutputExtensionsInPackageBuildOutputFolder>
     <SymbolPackageFormat>snupkg</SymbolPackageFormat>
@@ -26,9 +26,6 @@
     <Company>Delta3 Studio</Company>
     <Authors>Lucas Teles - me@lucasteles.dev</Authors>
     <Copyright>Copyright © 2020 Delta3 Studio &amp; lucasteles.dev</Copyright>
-
-    <!-- uncomment to enable AOT build -->
-    <!-- <DefineConstants>AOT_ENABLED</DefineConstants> -->
   </PropertyGroup>
 
   <PropertyGroup>
