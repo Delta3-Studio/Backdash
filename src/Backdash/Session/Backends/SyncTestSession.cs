@@ -85,8 +85,16 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         callbacks = services.SessionHandler;
 
         stateParser = syncTestOptions.StateStringParser ?? new DefaultStateStringParser();
-        if (stateParser is JsonStateStringParser jsonParser)
-            jsonParser.Logger = logger;
+
+        switch (stateParser)
+        {
+            case JsonStateStringParser jsonParser:
+                jsonParser.SetLogger(logger);
+                break;
+            case JsonTypeInfoStateStringParser jsonTypeParser:
+                jsonTypeParser.SetLogger(logger);
+                break;
+        }
 
         synchronizer = new(
             options, logger,

@@ -1,3 +1,4 @@
+using System.Diagnostics.CodeAnalysis;
 using System.Text.Json;
 using System.Text.Json.Serialization.Metadata;
 using Backdash.Synchronizing.Input;
@@ -79,13 +80,15 @@ public sealed record SyncTestOptions<TInput> where TInput : unmanaged
     /// </summary>
     public SyncTestOptions<TInput> UseJsonStateParser(JsonTypeInfo typeInfo)
     {
-        StateStringParser = new JsonStateStringParser(typeInfo);
+        StateStringParser = new JsonTypeInfoStateStringParser(typeInfo);
         return this;
     }
 
     /// <summary>
     ///     Use <see cref="JsonStateStringParser" /> as state viewer.
     /// </summary>
+    [RequiresUnreferencedCode(JsonStateStringParser.RequiresReferenceCodeMessage)]
+    [RequiresDynamicCode(JsonStateStringParser.RequiresDynamicCodeMessage)]
     public SyncTestOptions<TInput> UseJsonStateParser(JsonSerializerOptions? options = null)
     {
         StateStringParser = options is null ? new JsonStateStringParser() : new JsonStateStringParser(options);
@@ -93,6 +96,8 @@ public sealed record SyncTestOptions<TInput> where TInput : unmanaged
     }
 
     /// <inheritdoc cref="UseJsonStateParser(JsonSerializerOptions?)" />
+    [RequiresUnreferencedCode(JsonStateStringParser.RequiresReferenceCodeMessage)]
+    [RequiresDynamicCode(JsonStateStringParser.RequiresDynamicCodeMessage)]
     public SyncTestOptions<TInput> UseJsonStateParser(Action<JsonSerializerOptions> configure)
     {
         StateStringParser = new JsonStateStringParser(configure);
