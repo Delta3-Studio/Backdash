@@ -46,10 +46,6 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
     readonly ProtocolNetworkEventQueue networkEventQueue;
     readonly PluginManager plugins;
 
-    delegate Frame GetMinFramePlayers();
-
-    readonly GetMinFramePlayers getMinFramePlayers;
-
     bool isSynchronizing = true;
     int nextSyncInterval;
     FrameSpan currentDynamicFrameDelay;
@@ -88,7 +84,6 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
 
         inputComparer = services.InputComparer;
         confirmedInputComparer = ConfirmedInputComparer<TInput>.Create(services.InputComparer);
-        getMinFramePlayers = NumberOfPlayers <= 2 ? MinimumFrame2Players : MinimumFrameNPlayers;
 
         inputSerializer = services.InputSerializer;
         inputGroupSerializer = new ConfirmedInputsSerializer<TInput>(inputSerializer);
@@ -288,6 +283,24 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         return result;
     }
 
+    bool TryRegister(NetcodePlayer player, HashSet<NetcodePlayer> group)
+    {
+        // check identity before mutating: the same instance may already be registered,
+        // and changing its index would corrupt the hash sets it lives in
+        if (allPlayers.ContainsKey(player.Id))
+            return false;
+
+        player.SetQueue(group.Count);
+        if (!group.Add(player))
+        {
+            player.SetQueue(-1);
+            return false;
+        }
+
+        allPlayers.Add(player.Id, player);
+        return true;
+    }
+
     public ResultCode AddLocalPlayer(NetcodePlayer player)
     {
         ArgumentNullException.ThrowIfNull(player);
@@ -297,13 +310,8 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         if (addedPlayers.Count >= Max.NumberOfPlayers)
             return ResultCode.TooManyPlayers;
 
-        player.SetQueue(addedPlayers.Count);
-
-        if (!allPlayers.TryAdd(player.Id, player) || !addedPlayers.Add(player))
-        {
-            player.SetQueue(-1);
+        if (!TryRegister(player, addedPlayers))
             return ResultCode.DuplicatedPlayer;
-        }
 
         endpoints.Add(null);
         IncrementInputBufferSize();
@@ -321,12 +329,8 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         if (addedPlayers.Count >= Max.NumberOfPlayers)
             return ResultCode.TooManyPlayers;
 
-        player.SetQueue(addedPlayers.Count);
-        if (!allPlayers.TryAdd(player.Id, player) || !addedPlayers.Add(player))
-        {
-            player.SetQueue(-1);
+        if (!TryRegister(player, addedPlayers))
             return ResultCode.DuplicatedPlayer;
-        }
 
         var protocol = peerConnectionFactory.Create(
             new(player, player.EndPoint, localConnections, syncNumber),
@@ -357,12 +361,8 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         if (!isSynchronizing)
             return ResultCode.AlreadySynchronized;
 
-        player.SetQueue(spectators.Count);
-        if (!allPlayers.TryAdd(player.Id, player) || !addedSpectators.Add(player))
-        {
-            player.SetQueue(-1);
+        if (!TryRegister(player, addedSpectators))
             return ResultCode.DuplicatedPlayer;
-        }
 
         var protocol = peerConnectionFactory.Create(
             new(player, player.EndPoint, localConnections, syncNumber),
@@ -421,36 +421,33 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         {
             if (currEp is not null)
             {
-                if (inputPadding.Length > 0)
+                var paddingOk = true;
+                foreach (var paddingInput in inputPadding)
                 {
-                    var paddingOk = true;
-                    foreach (var paddingInput in inputPadding)
-                    {
-                        var paddingResult = currEp.SendInput(in paddingInput);
-                        if (paddingResult is SendInputResult.Ok) continue;
-                        paddingOk = false;
-                        logger.Write(LogLevel.Warning,
-                            $"Unable to send padding input to queue {currEp.Player.Index}, {paddingResult}");
-                        break;
-                    }
-
-                    if (!paddingOk)
-                    {
-                        sent = false;
-                        continue;
-                    }
+                    var paddingResult = currEp.SendInput(in paddingInput);
+                    if (paddingResult is SendInputResult.Ok) continue;
+                    paddingOk = false;
+                    logger.Write(LogLevel.Warning,
+                        $"Unable to send padding input to queue {currEp.Player.Index}, {paddingResult}");
+                    break;
                 }
 
-                var result = currEp.SendInput(in input);
-
-                if (result is not SendInputResult.Ok)
-                {
+                if (!paddingOk)
                     sent = false;
-                    logger.Write(LogLevel.Warning,
-                        $"Unable to send input to queue {currEp.Player.Index}, {result}");
+                else
+                {
+                    var result = currEp.SendInput(in input);
+
+                    if (result is not SendInputResult.Ok)
+                    {
+                        sent = false;
+                        logger.Write(LogLevel.Warning,
+                            $"Unable to send input to queue {currEp.Player.Index}, {result}");
+                    }
                 }
             }
 
+            // always advance: a 'continue' here would spin forever on the same endpoint
             currEp = ref Unsafe.Add(ref currEp, 1)!;
         }
 
@@ -684,7 +681,7 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
             MaxPing = Math.Max(MaxPing, endpoint.Ping);
         }
 
-        var minConfirmedFrame = getMinFramePlayers();
+        var minConfirmedFrame = NumberOfPlayers <= 2 ? MinimumFrame2Players() : MinimumFrameNPlayers();
         ThrowIf.Assert(minConfirmedFrame != Frame.MaxValue);
         logger.Write(LogLevel.Trace, $"last confirmed frame in p2p backend is {minConfirmedFrame}");
 

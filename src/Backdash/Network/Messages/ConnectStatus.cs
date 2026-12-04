@@ -8,7 +8,8 @@ record struct ConnectStatus
     public Frame LastFrame;
     public bool Disconnected;
 
-    public readonly bool IsDisconnected(Frame frame) => Disconnected && LastFrame <= frame;
+    // LastFrame is the last frame with a received input, so only frames after it are disconnected
+    public readonly bool IsDisconnected(Frame frame) => Disconnected && LastFrame < frame;
 
     public readonly void Serialize(in BinarySpanWriter writer)
     {

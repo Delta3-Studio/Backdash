@@ -208,7 +208,7 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
     /// <seealso cref="NetcodeOptions.InputDelayFrames"/>
     public NetcodeSessionBuilder<TInput> WithInputDelayFrames(int frames)
     {
-        ArgumentOutOfRangeException.ThrowIfNegativeOrZero(frames);
+        ArgumentOutOfRangeException.ThrowIfNegative(frames);
         options.InputDelayFrames = frames;
 
         return this;

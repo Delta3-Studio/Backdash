@@ -112,7 +112,7 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         numberSerializer = synchronizer.NumberSerializer;
     }
 
-    public void Dispose() => tsc.SetResult();
+    public void Dispose() => tsc.TrySetResult();
 
     public async ValueTask DisposeAsync()
     {
@@ -161,7 +161,7 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
     public async ValueTask WaitUntilFinish(CancellationToken stoppingToken = default)
     {
         // ReSharper disable once MethodSupportsCancellation
-        tsc.SetCanceled(stoppingToken);
+        tsc.TrySetCanceled(stoppingToken);
         await backGroundJobTask.WaitAsync(stoppingToken).ConfigureAwait(false);
     }
 
@@ -189,13 +189,18 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         if (addedPlayers.Count >= Max.NumberOfPlayers)
             return ResultCode.TooManyPlayers;
 
+        // check identity before mutating: the same instance may already be registered
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
         player.SetQueue(addedPlayers.Count);
-        if (!addedPlayers.TryAdd(player, new()) || !allPlayers.TryAdd(player.Id, player))
+        if (!addedPlayers.TryAdd(player, new()))
         {
             player.SetQueue(-1);
             return ResultCode.DuplicatedPlayer;
         }
 
+        allPlayers.Add(player.Id, player);
         return ResultCode.Ok;
     }
 
@@ -207,12 +212,17 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         if (addedSpectators.Count >= Max.NumberOfSpectators)
             return ResultCode.TooManyPlayers;
 
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
         player.SetQueue(addedSpectators.Count);
-        if (!allPlayers.TryAdd(player.Id, player) || !addedSpectators.Add(player))
+        if (!addedSpectators.Add(player))
         {
             player.SetQueue(-1);
             return ResultCode.DuplicatedPlayer;
         }
+
+        allPlayers.Add(player.Id, player);
 
         return ResultCode.Ok;
     }

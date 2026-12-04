@@ -180,7 +180,7 @@ public sealed record NetcodeOptions
         ThrowIf.NotPositive(InputQueueLength);
         ThrowIf.NotPositive(PredictionFrames);
         ThrowIf.Negative(PredictionFramesOffset);
-        ThrowIf.NotPositive(InputDelayFrames);
+        ThrowIf.Negative(InputDelayFrames);
         ThrowIf.Negative(SaveStateCount);
         ThrowIf.NotPositive(StateSizeHint);
         ThrowIf.NotPositive(FrameRate);

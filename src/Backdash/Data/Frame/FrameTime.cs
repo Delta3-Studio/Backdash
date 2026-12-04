@@ -121,8 +121,12 @@ public static class FrameTime
     /// <summary>
     ///     Returns ticks for <paramref name="frameCount" /> at specified <paramref name="fps" />.
     /// </summary>
+    /// <remarks>
+    ///     Rounded up, so that converting back with <see cref="FromTicks(long, int)" /> returns
+    ///     the same <paramref name="frameCount" />.
+    /// </remarks>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static long ToTicks(int frameCount, int fps) => frameCount * TimeSpan.TicksPerSecond / fps;
+    public static long ToTicks(int frameCount, int fps) => ToTicksRounded(frameCount, fps);
 
     /// <summary>
     ///     Returns ticks for <paramref name="frameCount" />.
@@ -223,7 +227,7 @@ public static class FrameTime
     ///     Returns the number of frames for <paramref name="ticks" /> at specified <paramref name="fps" />.
     /// </summary>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static int FromTicks(long ticks, int fps) => (int)FromTicksTotal(ticks, fps);
+    public static int FromTicks(long ticks, int fps) => (int)(ticks * fps / TimeSpan.TicksPerSecond);
 
     /// <summary>
     ///     Returns the number of frames for <paramref name="ticks" />.
@@ -235,7 +239,7 @@ public static class FrameTime
     ///     Returns the number of frames for <paramref name="duration" /> at specified <paramref name="fps" />.
     /// </summary>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static int FromDuration(TimeSpan duration, int fps) => (int)FromDurationTotal(duration, fps);
+    public static int FromDuration(TimeSpan duration, int fps) => FromTicks(duration.Ticks, fps);
 
     /// <summary>
     ///     Returns the number of frames for <paramref name="duration" />.
@@ -261,7 +265,7 @@ public static class FrameTime
     /// </summary>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
     public static int FromTimestamp(long timestamp, int fps) =>
-        (int)(timestamp * ((double)fps / Stopwatch.Frequency));
+        (int)(timestamp * fps / Stopwatch.Frequency);
 
     /// <summary>
     ///     Returns the number of frames elapsed for the specified
@@ -301,7 +305,7 @@ public static class FrameTime
     ///     Returns the number of frames for <paramref name="ticks" /> at specified <paramref name="fps" />.
     /// </summary>
     [Pure, MethodImpl(MethodImplOptions.AggressiveInlining)]
-    public static double FromTicksTotal(long ticks, int fps) => ticks * ((double)fps / TimeSpan.TicksPerSecond);
+    public static double FromTicksTotal(long ticks, int fps) => (double)ticks * fps / TimeSpan.TicksPerSecond;
 
     /// <summary>
     ///     Returns the number of frames for <paramref name="ticks" />.
