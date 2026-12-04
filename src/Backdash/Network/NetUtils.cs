@@ -11,21 +11,19 @@ namespace Backdash.Network;
 public static class NetUtils
 {
     /// <summary>
-    ///     Finds a free TCP port.
+    ///     Finds a free UDP port.
     /// </summary>
-    public static int FindFreePort()
+    public static int FindFreePort() => FindFreePort(useIPv6: false);
+
+    /// <inheritdoc cref="FindFreePort()"/>
+    public static int FindFreePort(bool useIPv6)
     {
-        TcpListener? tcpListener = null;
-        try
-        {
-            tcpListener = new(IPAddress.Loopback, 0);
-            tcpListener.Start();
-            return ((IPEndPoint)tcpListener.LocalEndpoint).Port;
-        }
-        finally
-        {
-            tcpListener?.Stop();
-        }
+        using Socket socket = new(
+            useIPv6 ? AddressFamily.InterNetworkV6 : AddressFamily.InterNetwork,
+            SocketType.Dgram, ProtocolType.Udp);
+
+        socket.Bind(new IPEndPoint(useIPv6 ? IPAddress.IPv6Any : IPAddress.Any, 0));
+        return ((IPEndPoint)socket.LocalEndPoint!).Port;
     }
 
     /// <summary>

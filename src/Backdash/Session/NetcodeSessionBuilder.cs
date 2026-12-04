@@ -42,8 +42,15 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
     /// </summary>
     public INetcodeSession<TInput> Build()
     {
-        this.options.EnsureDefaults();
+        // never mutate the builder state: it may be reused to build other sessions
         var options = this.options.CloneOptions();
+        var players = GetSessionPlayers(options);
+
+        var playerCount = players.Count(p => !p.IsSpectator());
+        if (playerCount > options.NumberOfPlayers)
+            options.NumberOfPlayers = playerCount;
+
+        options.EnsureDefaults();
 
         SessionServices<TInput> services = new(
             serializer.Invoke(options.Protocol.NetworkSerializationEndianness), options, sessionServices
@@ -51,11 +58,11 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
 
         var session = GetSession();
 
-        foreach (var player in playerList)
+        foreach (var player in players)
         {
             var addResult = session.AddPlayer(player);
             if (addResult is not ResultCode.Ok)
-                throw new InvalidOperationException($"Failed to add player {playerList}: {addResult}");
+                throw new InvalidOperationException($"Failed to add player {player}: {addResult}");
         }
 
         return session;
@@ -67,7 +74,6 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
                 case SessionMode.Remote:
                     return new RemoteSession<TInput>(options, services);
                 case SessionMode.Local:
-                    EnsureLocalPlayers();
                     return new LocalSession<TInput>(options, services);
                 case SessionMode.Spectator:
                     ConfigureSpectator();
@@ -77,7 +83,6 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
                     return new ReplaySession<TInput>(replayOptions, options, services);
                 case SessionMode.SyncTest:
                     ConfigureSyncTest();
-                    EnsureLocalPlayers();
                     return new SyncTestSession<TInput>(syncTestOptions, options, services);
                 default:
                     throw new InvalidOperationException($"Unknown session mode: {sessionMode}");
@@ -85,12 +90,16 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
         }
     }
 
-    void EnsureLocalPlayers()
+    List<NetcodePlayer> GetSessionPlayers(NetcodeOptions sessionOptions)
     {
-        if (playerList.Count > 0) return;
+        List<NetcodePlayer> players = [.. playerList];
 
-        for (var i = 0; i < options.NumberOfPlayers; i++)
-            playerList.Add(new(PlayerType.Local));
+        // local and sync-test sessions default to all local players
+        if (players.Count is 0 && sessionMode is SessionMode.Local or SessionMode.SyncTest)
+            for (var i = 0; i < sessionOptions.NumberOfPlayers; i++)
+                players.Add(new(PlayerType.Local));
+
+        return players;
     }
 
     /// <summary>
@@ -145,7 +154,7 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
     /// <value>Defaults to <see cref="SessionMode.Remote" /></value>
     public NetcodeSessionBuilder<TInput> WithMode(SessionMode mode)
     {
-        if (!Enum.IsDefined(sessionMode))
+        if (!Enum.IsDefined(mode))
             throw new ArgumentOutOfRangeException(nameof(mode), mode, null);
 
         sessionMode = mode;
@@ -562,6 +571,7 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
     /// <seealso cref="NetcodeOptions" />
     public NetcodeSessionBuilder<TInput> WithOptions(NetcodeOptions options)
     {
+        ArgumentNullException.ThrowIfNull(options);
         this.options = options;
         return this;
     }

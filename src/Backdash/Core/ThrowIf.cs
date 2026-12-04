@@ -59,6 +59,17 @@ static class ThrowIf
         => ArgumentOutOfRangeException.ThrowIfNegative(value, paramName);
 
     [DebuggerStepThrough]
+    public static void NotFinite(
+        float value,
+        [CallerArgumentExpression(nameof(value))]
+        string? paramName = null
+    )
+    {
+        if (!float.IsFinite(value))
+            throw new ArgumentOutOfRangeException(paramName, value, "Value must be a finite number.");
+    }
+
+    [DebuggerStepThrough]
     public static void NotPositive(
         TimeSpan value,
         [CallerArgumentExpression(nameof(value))]

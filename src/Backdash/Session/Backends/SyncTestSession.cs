@@ -74,6 +74,11 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         ArgumentNullException.ThrowIfNull(syncTestOptions);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(syncTestOptions.CheckDistanceFrames);
 
+        // rolling back N frames needs the state from N frames ago still in the store:
+        // increase PredictionFrames or SaveStateCount for a larger check distance
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(
+            syncTestOptions.CheckDistanceFrames, options.TotalSavedFramesAllowed);
+
         this.options = options;
         checkDistance = new(syncTestOptions.CheckDistanceFrames);
         logStateOnDesync = syncTestOptions.LogStateOnDesync;
@@ -186,7 +191,10 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         if (!player.IsLocal())
             return ResultCode.InvalidNetcodePlayer;
 
-        if (addedPlayers.Count >= Max.NumberOfPlayers)
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
+        if (addedPlayers.Count >= options.NumberOfPlayers)
             return ResultCode.TooManyPlayers;
 
         // check identity before mutating: the same instance may already be registered

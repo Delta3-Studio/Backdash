@@ -307,7 +307,10 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         if (!player.IsLocal())
             return ResultCode.InvalidNetcodePlayer;
 
-        if (addedPlayers.Count >= Max.NumberOfPlayers)
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
+        if (addedPlayers.Count >= options.NumberOfPlayers)
             return ResultCode.TooManyPlayers;
 
         if (!TryRegister(player, addedPlayers))
@@ -326,7 +329,10 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         if (!player.IsRemote() || player.EndPoint is null)
             return ResultCode.InvalidNetcodePlayer;
 
-        if (addedPlayers.Count >= Max.NumberOfPlayers)
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
+        if (addedPlayers.Count >= options.NumberOfPlayers)
             return ResultCode.TooManyPlayers;
 
         if (!TryRegister(player, addedPlayers))
