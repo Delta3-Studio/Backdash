@@ -8,3 +8,14 @@ updates:
     ignore:
       - dependency-name: "FluentAssertions"
         versions: [">=8.0.0"]
+
+  # actions are pinned by commit SHA: dependabot updates the SHA and the version comment
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 2
+    groups:
+      github-actions:
+        patterns:
+          - "*"

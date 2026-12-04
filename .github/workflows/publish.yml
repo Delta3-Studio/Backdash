@@ -1,4 +1,4 @@
-﻿name: Publish
+name: Publish
 on:
     workflow_dispatch:
         inputs:
@@ -20,6 +20,9 @@ env:
     GITHUB_ACTIONS: true
     NUGET_TAG: -preview
 
+permissions:
+    contents: read
+
 jobs:
     build:
         name: Build and pack
@@ -30,12 +33,12 @@ jobs:
             PreReleaseTag: ${{ steps.gitversion.outputs.NuGetPreReleaseTagV2 }}
         steps:
             -   name: Checkout Branch
-                uses: actions/checkout@v4
+                uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
                 with:
                     fetch-depth: 0
 
             -   name: Setup .NET Core
-                uses: actions/setup-dotnet@v4
+                uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
                 with:
                     global-json-file: global.json
 
@@ -43,12 +46,12 @@ jobs:
                 run: dotnet tool restore
 
             -   name: Install GitVersion
-                uses: gittools/actions/gitversion/setup@v3.1.11
+                uses: gittools/actions/gitversion/setup@b4372b9a14557a67171fe7292bf2f92b657c26a3 # v3.1.11
                 with:
                     versionSpec: 6.0.x
 
             -   name: Determine Version
-                uses: gittools/actions/gitversion/execute@v3.1.11
+                uses: gittools/actions/gitversion/execute@b4372b9a14557a67171fe7292bf2f92b657c26a3 # v3.1.11
                 id: gitversion
                 with:
                     useConfigFile: true
@@ -72,7 +75,7 @@ jobs:
                 # publish "Backdash.Analyzers"
 
             -   name: Upload lib NuGet package artifact to GitHub
-                uses: actions/upload-artifact@v4
+                uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
                 with:
                     name: buildArtifacts
                     path: ./build_artifacts
@@ -87,13 +90,13 @@ jobs:
             id-token: write
         steps:
             -   name: NuGet login
-                uses: NuGet/login@v1
+                uses: NuGet/login@8d196754b4036150537f80ac539e15c2f1028841 # v1.2.0
                 id: login
                 with:
                     user: ${{ secrets.NUGET_USER }}
 
             -   name: Download lib nuget package artifact
-                uses: actions/download-artifact@v4
+                uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
                 with:
                     name: buildArtifacts
                     path: ./build_artifacts
@@ -102,7 +105,7 @@ jobs:
                 run: dotnet nuget push build_artifacts/*.nupkg --api-key ${{ steps.login.outputs.NUGET_API_KEY }} --source https://api.nuget.org/v3/index.json
 
             -   name: Create Release
-                uses: ncipollo/release-action@v1
+                uses: ncipollo/release-action@339a81892b84b4eeb0f6e744e4574d79d0d9b8dd # v1.21.0
                 with:
                     tag: ${{ needs.build.outputs.Version }}
                     prerelease: true
@@ -115,9 +118,11 @@ jobs:
         runs-on: ubuntu-latest
         if: github.event.inputs.release_github == 'true' && github.ref == 'refs/heads/master' && needs.build.outputs.IsNewVersion
         needs: build
+        permissions:
+            packages: write
         steps:
             -   name: Download lib nuget package artifact
-                uses: actions/download-artifact@v4
+                uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
                 with:
                     name: buildArtifacts
                     path: ./build_artifacts

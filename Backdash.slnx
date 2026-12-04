@@ -25,6 +25,7 @@
     <Project Path="src/Backdash/Backdash.csproj" />
   </Folder>
   <Folder Name="/tests/">
+    <Project Path="tests/Backdash.AotSmoke/Backdash.AotSmoke.csproj" />
     <Project Path="tests/Backdash.Tests/Backdash.Tests.csproj" />
   </Folder>
   <Project Path="_build/_build.csproj">
