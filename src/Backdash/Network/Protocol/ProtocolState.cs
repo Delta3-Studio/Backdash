@@ -36,8 +36,7 @@ sealed class ProtocolState(
     public sealed class ConsistencyState
     {
         public long LastCheck;
-        public Frame AskedFrame;
-        public Checksum AskedChecksum;
+        public Frame AskedFrame = Frame.Null;
     }
 
     public sealed class AdvantageState

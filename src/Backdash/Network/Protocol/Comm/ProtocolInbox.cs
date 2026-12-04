@@ -328,7 +328,8 @@ sealed class ProtocolInbox<TInput>(
     {
         var checkFrame = message.ConsistencyCheckReply.Frame;
         var checksum = message.ConsistencyCheckReply.Checksum;
-        var localChecksum = state.Consistency.AskedChecksum;
+        // read the current local checksum: the frame may have been re-simulated since it was asked
+        var localChecksum = checksumStore.Get(checkFrame);
 
         logger.Write(LogLevel.Debug, $"Reply consistency-check for {checkFrame} #{checksum}");
 
@@ -365,7 +366,6 @@ sealed class ProtocolInbox<TInput>(
         logger.Write(LogLevel.Debug, $"Finish consistency-check request check for {checkFrame} #{checksum}");
         state.Consistency.LastCheck = Stopwatch.GetTimestamp();
         state.Consistency.AskedFrame = Frame.Null;
-        state.Consistency.AskedChecksum = Checksum.Empty;
         return true;
     }
 

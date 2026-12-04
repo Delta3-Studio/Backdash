@@ -1,6 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
-using System.Timers;
+
 using Backdash.Core;
 using Backdash.Data;
 using Backdash.Network.Client;
@@ -26,9 +26,18 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
     readonly ProtocolOutbox outbox;
     readonly ProtocolInputBuffer<TInput> inputBuffer;
     readonly ChecksumStore checksumStore;
-    readonly ConnectionTimers timers;
-    readonly CancellationTokenRegistration[] tokenRegistrations;
+    readonly CancellationTokenRegistration tokenRegistration;
     readonly bool disconnectCheckEnabled;
+    readonly bool networkStatsEnabled;
+    readonly bool consistencyCheckEnabled;
+    readonly long resendInputInterval;
+    readonly long qualityReportInterval;
+    readonly long networkStatsInterval;
+    readonly long consistencyCheckInterval;
+    long nextResendInput;
+    long nextQualityReport;
+    long nextNetworkStats;
+    long nextConsistencyCheck;
     long startedAt;
     bool disposed;
 
@@ -55,21 +64,18 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
         this.outbox = outbox;
         this.inputBuffer = inputBuffer;
         this.checksumStore = checksumStore;
-        timers = new(options);
         disconnectCheckEnabled = options.IsDisconnectTimeoutEnabled();
+        networkStatsEnabled = options.IsNetworkPackageStatsEnabled();
+        consistencyCheckEnabled = options.IsConsistencyCheckEnabled();
+        resendInputInterval = ToTimestamp(options.ResendInputInterval);
+        qualityReportInterval = ToTimestamp(options.QualityReportInterval);
+        networkStatsInterval = ToTimestamp(options.NetworkPackageStatsInterval);
+        consistencyCheckInterval = ToTimestamp(options.ConsistencyCheckInterval);
 
-        timers.KeepAlive.Elapsed += OnKeepAliveTick;
-        timers.ResendInputs.Elapsed += OnResendInputs;
-        timers.QualityReport.Elapsed += OnQualityReportTick;
-        timers.NetworkStats.Elapsed += OnNetworkStatsTick;
-        timers.ConsistencyCheck.Elapsed += OnConsistencyCheck;
-
-        tokenRegistrations =
-        [
-            state.StoppingToken.Register(timers.Stop),
-            state.StoppingToken.Register(Disconnect),
-        ];
+        tokenRegistration = state.StoppingToken.Register(Disconnect);
     }
+
+    static long ToTimestamp(TimeSpan interval) => interval.Ticks * Stopwatch.Frequency / TimeSpan.TicksPerSecond;
 
     public void Dispose()
     {
@@ -81,17 +87,8 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
         if (!state.StoppingTokenSource.IsCancellationRequested)
             state.StoppingTokenSource.Cancel();
 
-        timers.Stop();
         DispatchDisconnectEvent();
-        timers.KeepAlive.Elapsed -= OnKeepAliveTick;
-        timers.ResendInputs.Elapsed -= OnResendInputs;
-        timers.QualityReport.Elapsed -= OnQualityReportTick;
-        timers.NetworkStats.Elapsed -= OnNetworkStatsTick;
-        timers.ConsistencyCheck.Elapsed -= OnConsistencyCheck;
-        timers.Dispose();
-
-        foreach (var reg in tokenRegistrations)
-            reg.Dispose();
+        tokenRegistration.Dispose();
     }
 
     public void Disconnect()
@@ -116,12 +113,22 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
 
     public void Start()
     {
+        var now = Stopwatch.GetTimestamp();
         if (startedAt is 0)
-            timers.Start();
+        {
+            nextResendInput = now + resendInputInterval;
+            nextQualityReport = now + qualityReportInterval;
+            nextNetworkStats = now + networkStatsInterval;
+            nextConsistencyCheck = now + consistencyCheckInterval;
+        }
 
-        startedAt = Stopwatch.GetTimestamp();
+        startedAt = now;
     }
 
+    /// <summary>
+    ///     Runs the periodic protocol work. Must be called from the game thread (once per frame),
+    ///     so that the input buffer and protocol state are never touched by timer threads.
+    /// </summary>
     public void Update()
     {
         switch (state.CurrentStatus)
@@ -131,11 +138,43 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
                 break;
             case ProtocolStatus.Running:
                 CheckDisconnection();
+                RunPeriodicTasks(Stopwatch.GetTimestamp());
                 if (options.RemotePlayerStatsEnabled)
                     GetNetworkStats(ref state.Player.NetworkStats);
                 break;
             case ProtocolStatus.Disconnected:
                 break;
+        }
+    }
+
+    void RunPeriodicTasks(long now)
+    {
+        if (startedAt is 0) return;
+
+        SendKeepAlive();
+
+        if (now >= nextResendInput)
+        {
+            nextResendInput = now + resendInputInterval;
+            ResendInputs();
+        }
+
+        if (now >= nextQualityReport)
+        {
+            nextQualityReport = now + qualityReportInterval;
+            SendQualityReport();
+        }
+
+        if (networkStatsEnabled && now >= nextNetworkStats)
+        {
+            nextNetworkStats = now + networkStatsInterval;
+            UpdateNetworkStats();
+        }
+
+        if (consistencyCheckEnabled && now >= nextConsistencyCheck)
+        {
+            nextConsistencyCheck = now + consistencyCheckInterval;
+            ConsistencyCheck();
         }
     }
 
@@ -264,11 +303,8 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
         return true;
     }
 
-    void OnKeepAliveTick(object? sender, ElapsedEventArgs e)
+    void SendKeepAlive()
     {
-        if (state.CurrentStatus is not ProtocolStatus.Running)
-            return;
-
         var lastSend = state.Stats.Send.LastTime;
         if (lastSend is 0 || Stopwatch.GetElapsedTime(lastSend) < options.KeepAliveInterval)
             return;
@@ -280,11 +316,8 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
         });
     }
 
-    void OnResendInputs(object? sender, ElapsedEventArgs e)
+    void ResendInputs()
     {
-        if (state.CurrentStatus is not ProtocolStatus.Running)
-            return;
-
         var lastReceivedInputTime = state.Stats.LastReceivedInputTime;
         if (lastReceivedInputTime <= 0 ||
             Stopwatch.GetElapsedTime(lastReceivedInputTime) <= options.ResendInputInterval)
@@ -296,11 +329,8 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
         inputBuffer.SendPendingInputs();
     }
 
-    void OnQualityReportTick(object? sender, ElapsedEventArgs e)
+    void SendQualityReport()
     {
-        if (state.CurrentStatus is not ProtocolStatus.Running)
-            return;
-
         outbox.SendMessage(new(MessageType.QualityReport)
         {
             QualityReport = new()
@@ -311,12 +341,9 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
         });
     }
 
-    void OnNetworkStatsTick(object? sender, ElapsedEventArgs e)
+    void UpdateNetworkStats()
     {
         const int packageHeaderSize = UdpSocket.UdpHeaderSize + UdpSocket.IpAddressHeaderSize;
-        if (state.CurrentStatus is not ProtocolStatus.Running || !options.NetworkPackageStatsEnabled)
-            return;
-
         var elapsed = Stopwatch.GetElapsedTime(startedAt);
         UpdateStats(ref state.Stats.Send);
         UpdateStats(ref state.Stats.Received);
@@ -334,23 +361,27 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
         }
     }
 
-    void OnConsistencyCheck(object? sender, ElapsedEventArgs e)
+    void ConsistencyCheck()
     {
-        if (state.CurrentStatus is not ProtocolStatus.Running) return;
+        var consistency = state.Consistency;
         var lastReceivedFrame = inbox.LastReceivedInput.Frame;
-        var checkFrame = lastReceivedFrame.Number - options.ConsistencyCheckDistance;
-        if (checkFrame <= 1) return;
+        var askedFrame = consistency.AskedFrame;
 
-        state.Consistency.AskedFrame = (Frame)checkFrame;
-        state.Consistency.AskedChecksum = checksumStore.Get(state.Consistency.AskedFrame);
+        // keep asking for the same frame until it is answered, so links with RTT > interval still converge.
+        // pick a new one only when there is none pending or it may be gone from the remote checksum store.
+        if (askedFrame.IsNull || lastReceivedFrame.Number - askedFrame.Number > options.ConsistencyCheckStoreSize / 2)
+        {
+            var checkFrame = lastReceivedFrame.Number - options.ConsistencyCheckDistance;
+            if (checkFrame <= 1) return;
+            askedFrame = new(checkFrame);
+            if (checksumStore.Get(askedFrame).IsEmpty) return;
+            consistency.AskedFrame = askedFrame;
+        }
 
-        if (state.Consistency.AskedFrame.IsNull || state.Consistency.AskedChecksum.IsEmpty)
-            return;
+        if (consistency.LastCheck is 0)
+            consistency.LastCheck = Stopwatch.GetTimestamp();
 
-        if (state.Consistency.LastCheck is 0)
-            state.Consistency.LastCheck = Stopwatch.GetTimestamp();
-
-        var elapsed = Stopwatch.GetElapsedTime(state.Consistency.LastCheck);
+        var elapsed = Stopwatch.GetElapsedTime(consistency.LastCheck);
         if (elapsed > options.ConsistencyCheckTimeout && options.ConsistencyCheckTimeout > TimeSpan.Zero)
         {
             logger.Write(LogLevel.Error,
@@ -359,15 +390,14 @@ sealed class PeerConnection<TInput> : IDisposable where TInput : unmanaged
             return;
         }
 
-        logger.Write(LogLevel.Debug,
-            $"Begin consistency-check request for frame {state.Consistency.AskedFrame.Number} #{state.Consistency.AskedChecksum}");
+        logger.Write(LogLevel.Debug, $"Begin consistency-check request for frame {askedFrame.Number}");
 
         outbox
             .SendMessage(new(MessageType.ConsistencyCheckRequest)
             {
                 ConsistencyCheckRequest = new()
                 {
-                    Frame = state.Consistency.AskedFrame,
+                    Frame = askedFrame,
                 },
             });
     }
