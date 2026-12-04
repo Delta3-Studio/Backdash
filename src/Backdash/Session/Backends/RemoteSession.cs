@@ -49,7 +49,7 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
     bool isSynchronizing = true;
     int nextSyncInterval;
     FrameSpan currentDynamicFrameDelay;
-    Frame nextSpectatorFrame = Frame.Zero;
+    readonly Frame[] nextSpectatorFrames = new Frame[Max.NumberOfSpectators];
     Frame nextListenerFrame = Frame.Zero;
     INetcodeSessionHandler callbacks;
     SynchronizedInput<TInput>[] syncInputBuffer = [];
@@ -748,18 +748,35 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
     {
         if (NumberOfSpectators <= 0) return;
 
-        GameInput<ConfirmedInputs<TInput>> confirmed = new(nextSpectatorFrame);
-        while (nextSpectatorFrame <= minConfirmedFrame)
+        GameInput<ConfirmedInputs<TInput>> confirmed = new();
+        for (var s = 0; s < specs.Length; s++)
         {
-            if (!synchronizer.GetConfirmedInputGroup(nextSpectatorFrame, ref confirmed))
-                break;
+            var spectator = specs[s];
+            if (!spectator.IsRunning) continue;
 
-            logger.Write(LogLevel.Trace, $"pushing frame {nextSpectatorFrame} to spectators");
-            for (var s = 0; s < specs.Length; s++)
-                if (specs[s].IsRunning)
-                    specs[s].SendInput(in confirmed);
+            // each spectator has its own position: one that is slow to ack must not lose frames
+            ref var nextFrame = ref nextSpectatorFrames[s];
+            if (minConfirmedFrame.Number - nextFrame.Number >= options.InputQueueLength)
+            {
+                // the inputs it needs were already overwritten in the input queues: it can not catch up
+                logger.Write(LogLevel.Warning,
+                    $"{spectator.Player} is too far behind (frame {nextFrame.Number}), disconnecting");
+                RemoveSpectator(spectator.Player);
+                continue;
+            }
 
-            nextSpectatorFrame++;
+            while (nextFrame <= minConfirmedFrame)
+            {
+                if (!synchronizer.GetConfirmedInputGroup(nextFrame, ref confirmed))
+                    break;
+
+                // queue full (not acking yet): send the same frame again on the next update
+                if (spectator.SendInput(in confirmed) is SendInputResult.FullQueue)
+                    break;
+
+                logger.Write(LogLevel.Trace, $"pushing frame {nextFrame} to {spectator.Player}");
+                nextFrame++;
+            }
         }
     }
 

@@ -64,7 +64,14 @@ sealed class ProtocolInputBuffer<TInput> where TInput : unmanaged
     {
         if (state.CurrentStatus is ProtocolStatus.Running)
         {
-            if (IsQueueFull()) return SendInputResult.FullQueue;
+            if (IsQueueFull())
+            {
+                // the peer is not acking (e.g. a spectator behind the host): keep resending what is pending,
+                // otherwise it never receives the inputs it needs to ack and the queue never drains
+                SendPendingInputs();
+                return SendInputResult.FullQueue;
+            }
+
             if (input.Frame < inbox.LastAckedFrame) return SendInputResult.AlreadyAcked;
             timeSync.AdvanceFrame(in input, in state.Fairness);
             pendingOutput.Enqueue(input);
