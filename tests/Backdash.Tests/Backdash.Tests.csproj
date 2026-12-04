@@ -14,6 +14,7 @@
     <PackageReference Include="FakeItEasy.AutoFakeIt" Version="2.0.0"/>
     <PackageReference Include="FluentAssertions" Version="[7.2.2]" />
     <PackageReference Include="FsCheck.Xunit" Version="3.6.0" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.9.0" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.12.0" />
     <PackageReference Include="ObjectLayoutInspector" Version="0.2.0" />
     <PackageReference Include="xunit" Version="2.9.3" />
@@ -30,7 +31,7 @@
     <Folder Include="Specs\Integration\"/>
   </ItemGroup>
   <ItemGroup>
-    <ProjectReference Include="..\..\src\Backdash.Analyzers\Backdash.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false" />
+    <ProjectReference Include="..\..\src\Backdash.Analyzers\Backdash.Analyzers.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="true" />
     <ProjectReference Include="..\..\src\Backdash\Backdash.csproj"/>
   </ItemGroup>
 

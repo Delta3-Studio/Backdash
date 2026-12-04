@@ -1,7 +1,4 @@
-using System.Collections.Immutable;
-using System.Text;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Text;
 
 namespace Backdash.Analyzers;
 
@@ -9,54 +6,35 @@ namespace Backdash.Analyzers;
 [Generator]
 public class BinarySerializerGenerator : IIncrementalGenerator
 {
+    internal const string ModelsStep = "Models";
+    internal const string SerializersStep = "Serializers";
+
     /// <inheritdoc />
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var serializerDeclarations = context
-            .SyntaxProvider
-            .CreateSyntaxProvider(
-                static (s, _) => Parser.IsTypeTargetForGeneration(s),
-                static (ct, _) => (
-                    Target: Parser.GetStructSemanticTargetForGeneration(ct),
-                    ct.SemanticModel
-                )
-            )
-            .Where(static m => m.Target is not null)
-            .Select(static (arg, ct) =>
-            {
-                if (arg.Target is null) return null;
-                var (target, typeParam) = arg.Target.Value;
+        var models = context.SyntaxProvider
+            .ForAttributeWithMetadataName(
+                Parser.AttributeMetadataName,
+                Parser.IsCandidate,
+                Parser.GetModel)
+            .Where(static model => model is not null)
+            .Select(static (model, _) => model!)
+            .WithTrackingName(ModelsStep);
 
-                return Parser.GetGenerationContext(arg.SemanticModel, target, typeParam, ct);
-            })
-            .Where(static m => m is not null)
-            .Select(static (arg, _) => arg!)
-            .Collect();
+        // only the (state type, serializer) pairs are shared between serializers: a change in the members
+        // of one state type keeps this value equal and the other serializers cached
+        var serializers = models
+            .Where(static model => model is { Generate: true, FullName: not null })
+            .Select(static (model, _) => new SerializerMapEntry(model.StateType, model.FullName!))
+            .Collect()
+            .Select(static (entries, _) => entries
+                .OrderBy(static e => e.StateType, StringComparer.Ordinal)
+                .ThenBy(static e => e.Serializer, StringComparer.Ordinal)
+                .ToEquatableArray())
+            .WithTrackingName(SerializersStep);
 
-        context.RegisterSourceOutput(serializerDeclarations, static (spc, source) => Execute(source, spc));
-    }
-
-    static void Execute(
-        ImmutableArray<BackdashContext> valuesToGenerate,
-        SourceProductionContext context
-    )
-    {
-        if (valuesToGenerate.IsDefaultOrEmpty) return;
-        StringBuilder sb = new();
-
-        var serializerMap = valuesToGenerate
-            .ToImmutableDictionary(x => x.StateType, x => x);
-
-        foreach (var item in valuesToGenerate)
-        {
-            sb.Clear();
-            SourceGenerationHelper.CreateSerializer(item, serializerMap, sb);
-            var fileName = SourceGenerationHelper.CreateSourceName(
-                item.NameSpace,
-                item.Parent,
-                item.Name);
-
-            context.AddSource(fileName, SourceText.From(sb.ToString(), Encoding.UTF8));
-        }
+        context.RegisterSourceOutput(
+            models.Combine(serializers),
+            static (spc, source) => SourceGenerationHelper.Execute(spc, source.Left, source.Right));
     }
 }
