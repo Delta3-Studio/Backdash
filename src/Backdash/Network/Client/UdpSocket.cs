@@ -14,6 +14,7 @@ public sealed class UdpSocket : IPeerSocket
     const uint IOC_IN = 0x80000000;
     const uint IOC_VENDOR = 0x18000000;
     const uint SIO_UDP_CONN_RESET = IOC_IN | IOC_VENDOR | 12;
+    const uint SIO_UDP_NET_RESET = IOC_IN | IOC_VENDOR | 15;
 
     readonly Socket socket;
     readonly IPEndPoint anyEndPoint;
@@ -75,7 +76,9 @@ public sealed class UdpSocket : IPeerSocket
 
         if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
         {
+            // ignore ICMP port unreachable / TTL expired, which would fail the next receive
             socket.IOControl((IOControlCode)SIO_UDP_CONN_RESET, [0, 0, 0, 0], null);
+            socket.IOControl((IOControlCode)SIO_UDP_NET_RESET, [0, 0, 0, 0], null);
             socket.SetIPProtectionLevel(IPProtectionLevel.Unrestricted);
         }
 

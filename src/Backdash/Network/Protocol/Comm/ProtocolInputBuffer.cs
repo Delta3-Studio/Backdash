@@ -94,16 +94,16 @@ sealed class ProtocolInputBuffer<TInput> where TInput : unmanaged
 
         inputMessage.StartFrame = Frame.Zero;
 
+        while (pendingOutput.Count > 0 && pendingOutput.Peek().Frame.Number < lastAckFrame.Number)
+        {
+            var acked = pendingOutput.Dequeue();
+            logger.Write(LogLevel.Trace, $"Skipping past frame:{acked.Frame} current is {lastAckFrame}");
+            lastAckedInput = acked;
+            lastAckSize = inputSerializer.Serialize(in lastAckedInput.Data, lastAckBytes);
+        }
+
         if (pendingOutput.Count > 0)
         {
-            while (pendingOutput.Peek().Frame.Number < lastAckFrame.Number)
-            {
-                var acked = pendingOutput.Dequeue();
-                logger.Write(LogLevel.Trace, $"Skipping past frame:{acked.Frame} current is {lastAckFrame}");
-                lastAckedInput = acked;
-                lastAckSize = inputSerializer.Serialize(in lastAckedInput.Data, lastAckBytes);
-            }
-
             ThrowIf.Assert(lastAckedInput.Frame.IsNull || lastAckedInput.Frame.Next() == lastAckFrame);
             var current = pendingOutput.Peek();
             var currentSize = inputSerializer.Serialize(in current.Data, currentBytes);
@@ -143,6 +143,7 @@ sealed class ProtocolInputBuffer<TInput> where TInput : unmanaged
             inputMessage.InputSize = (byte)lastSentSize;
             inputMessage.NumBits = compressor.BitOffset;
             inputMessage.DisconnectRequested = state.CurrentStatus is ProtocolStatus.Disconnected;
+            ThrowIf.Assert(lastAckFrame.IsNull || inputMessage.StartFrame == lastAckFrame);
         }
 
         inputMessage.AckFrame = inbox.LastReceivedInput.Frame;
@@ -150,7 +151,6 @@ sealed class ProtocolInputBuffer<TInput> where TInput : unmanaged
         state.LocalConnectStatuses.CopyTo(inputMessage.PeerConnectStatus);
 
         ThrowIf.Assert(inputMessage.NumBits <= Max.CompressedBytes * ByteSize.ByteToBits);
-        ThrowIf.Assert(lastAckFrame.IsNull || inputMessage.StartFrame == lastAckFrame);
 
         return messageBodyOverflow
             ? SendInputResult.MessageBodyOverflow

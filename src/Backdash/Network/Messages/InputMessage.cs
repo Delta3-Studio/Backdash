@@ -39,13 +39,8 @@ struct InputMessage : IEquatable<InputMessage>, IUtf8SpanFormattable
         writer.Write(in PeerCount);
 
         ReadOnlySpan<ConnectStatus> peerStatuses = PeerConnectStatus;
-        ref var currentPeerStatus = ref MemoryMarshal.GetReference(peerStatuses);
-        ref var limitPeerStatus = ref Unsafe.Add(ref currentPeerStatus, PeerCount);
-        while (Unsafe.IsAddressLessThan(ref currentPeerStatus, ref limitPeerStatus))
-        {
-            currentPeerStatus.Serialize(writer);
-            currentPeerStatus = ref Unsafe.Add(ref currentPeerStatus, 1)!;
-        }
+        foreach (ref readonly var peerStatus in peerStatuses[..PeerCount])
+            peerStatus.Serialize(writer);
 
         writer.Write(in InputSize);
         writer.Write(in NumBits);
@@ -59,18 +54,23 @@ struct InputMessage : IEquatable<InputMessage>, IUtf8SpanFormattable
         DisconnectRequested = reader.ReadBoolean();
         PeerCount = reader.ReadByte();
 
+        if (PeerCount > Max.NumberOfPlayers)
+            throw new NetcodeDeserializationException(typeof(InputMessage),
+                $"invalid peer count {PeerCount} (max {Max.NumberOfPlayers})");
+
         Span<ConnectStatus> peerStatuses = PeerConnectStatus;
-        ref var currentPeerStatus = ref MemoryMarshal.GetReference(peerStatuses);
-        ref var limitPeerStatus = ref Unsafe.Add(ref currentPeerStatus, PeerCount);
-        while (Unsafe.IsAddressLessThan(ref currentPeerStatus, ref limitPeerStatus))
-        {
-            currentPeerStatus.Deserialize(reader);
-            currentPeerStatus = ref Unsafe.Add(ref currentPeerStatus, 1)!;
-        }
+        foreach (ref var peerStatus in peerStatuses[..PeerCount])
+            peerStatus.Deserialize(reader);
 
         InputSize = reader.ReadByte();
         NumBits = reader.ReadUInt16();
-        reader.Read(Bits[..ByteSize.BitsToBytes(NumBits)]);
+
+        var numBytes = ByteSize.BitsToBytes(NumBits);
+        if (numBytes > Max.CompressedBytes || numBytes > reader.FreeCapacity)
+            throw new NetcodeDeserializationException(typeof(InputMessage),
+                $"invalid input bit count {NumBits}");
+
+        reader.Read(Bits[..numBytes]);
     }
 
     public readonly bool TryFormat(

@@ -106,9 +106,7 @@ sealed class ProtocolInbox<TInput>(
             MessageType.ConsistencyCheckReply => OnConsistencyCheckReply(in message, ref replyMsg),
             MessageType.ConsistencyCheckFail => OnConsistencyCheckFail(in message),
             MessageType.KeepAlive => true,
-            MessageType.Unknown =>
-                throw new NetcodeException($"Unknown UDP protocol message received: {message.Header.Type}"),
-            _ => throw new NetcodeException($"Invalid UDP protocol message received: {message.Header.Type}"),
+            _ => false,
         };
         return handled;
     }
@@ -145,7 +143,6 @@ sealed class ProtocolInbox<TInput>(
 
             while (Unsafe.IsAddressLessThan(ref currentRemoteStatus, ref limitRemoteStatus))
             {
-                ThrowIf.Assert(currentRemoteStatus.LastFrame >= currentLocalStatus.LastFrame);
                 currentLocalStatus.Disconnected = currentLocalStatus.Disconnected || currentRemoteStatus.Disconnected;
                 currentLocalStatus.LastFrame = Frame.Max(currentLocalStatus.LastFrame, currentRemoteStatus.LastFrame);
                 currentRemoteStatus = ref Unsafe.Add(ref currentRemoteStatus, 1)!;
@@ -177,7 +174,13 @@ sealed class ProtocolInbox<TInput>(
                     return true;
             }
 
-            ThrowIf.Assert(currentFrame == nextFrame);
+            if (currentFrame != nextFrame)
+            {
+                logger.Write(LogLevel.Warning,
+                    $"Dropping input message with frame gap (start: {currentFrame}, expected: {nextFrame})");
+                return false;
+            }
+
             var lastReceivedBuffer = lastReceivedInputBuffer.AsSpan(..msg.InputSize);
             while (decompressor.Read(lastReceivedBuffer))
             {
@@ -192,7 +195,7 @@ sealed class ProtocolInbox<TInput>(
                 inputEvents.Publish(new(state.Player, lastReceivedInput));
             }
 
-            LastAckedFrame = msg.AckFrame;
+            UpdateAckedFrame(msg.AckFrame);
         }
 
         ThrowIf.Assert(lastReceivedInput.Frame >= startLastReceivedFrame);
@@ -201,8 +204,15 @@ sealed class ProtocolInbox<TInput>(
 
     bool OnInputAck(ref readonly ProtocolMessage msg)
     {
-        LastAckedFrame = msg.InputAck.AckFrame;
+        UpdateAckedFrame(msg.InputAck.AckFrame);
         return true;
+    }
+
+    // acks may arrive out of order; never move the acked frame backwards
+    void UpdateAckedFrame(Frame ackFrame)
+    {
+        if (ackFrame > LastAckedFrame)
+            LastAckedFrame = ackFrame;
     }
 
     bool OnQualityReply(ref readonly ProtocolMessage msg)

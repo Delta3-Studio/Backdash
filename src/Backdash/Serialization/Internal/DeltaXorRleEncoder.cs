@@ -79,8 +79,11 @@ static class DeltaXorRle
                         continue;
                     }
 
-                    ThrowIf.Assert(writer.Offset <= bitCount);
-                    return true;
+                    if (writer.Offset <= bitCount)
+                        return true;
+
+                    writer.Offset = lastOffset;
+                    return false;
                 }
             }
             catch (IndexOutOfRangeException)
@@ -116,8 +119,11 @@ static class DeltaXorRle
                 return false;
             }
 
-            ThrowIf.Assert(writer.Offset <= bitCount);
-            return true;
+            if (writer.Offset <= bitCount)
+                return true;
+
+            writer.Offset = lastOffset;
+            return false;
         }
 
         public override readonly string ToString() =>

@@ -77,8 +77,8 @@ static class ThrowIf
     ) where T : struct, INumberBase<T>
         => ArgumentOutOfRangeException.ThrowIfNegativeOrZero(value, paramName);
 
+    // NOTE: TRACE is defined by default on Release builds, so it must not enable assertions
     [Conditional("DEBUG")]
-    [Conditional("TRACE")]
     [Conditional("TOOLS")]
     [DebuggerStepThrough]
     public static void Assert(
