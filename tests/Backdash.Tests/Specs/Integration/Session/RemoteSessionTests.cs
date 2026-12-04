@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Text;
+using Backdash.Network;
 using Backdash.Tests.TestUtils.Fixtures;
 using Backdash.Tests.TestUtils.Network;
 
@@ -159,5 +160,68 @@ public class RemoteSessionTests
         RunAndAssert(peers);
 
         peers[^1].Game.Rollbacks.Should().Be(0, "spectators only simulate confirmed inputs");
+    }
+
+    [Fact]
+    public void RemovedSpectatorsShouldFreeTheirSlots()
+    {
+        InMemoryNetwork network = new();
+        DeterministicGame game = new();
+
+        // the remote player never answers, so the session stays synchronizing and accepts spectators
+        using var session = CreateBuilder(network, game, BasePort)
+            .WithPlayers(NetcodePlayer.CreateLocal(), NetcodePlayer.CreateRemote(BasePort + 1))
+            .ConfigureProtocol(o =>
+            {
+                o.MaxSyncRetries = 1;
+                o.SyncFirstRetryInterval = TimeSpan.FromMilliseconds(5);
+                o.SyncRetryInterval = TimeSpan.FromMilliseconds(5);
+                o.ShutdownTime = TimeSpan.FromMilliseconds(5);
+            })
+            .ForRemote()
+            .Build();
+        game.Session = session;
+        session.Start();
+
+        // nobody listens on these ports: every spectator fails to sync and is removed
+        var removed = AddSpectators(session, SpectatorPort);
+        UpdateUntil(session,
+            () => removed.All(p => session.GetPlayerStatus(p) is PlayerConnectionStatus.Disconnected));
+
+        session.GetSpectators().Should().BeEmpty();
+
+        var added = AddSpectators(session, SpectatorPort + Max.NumberOfSpectators);
+        added.Select(p => p.Index).Should().BeEquivalentTo(Enumerable.Range(0, Max.NumberOfSpectators));
+        session.GetSpectators().Should().HaveCount(Max.NumberOfSpectators);
+        session.AddPlayer(NetcodePlayer.CreateSpectator(SpectatorPort + 99)).Should().Be(ResultCode.TooManySpectators);
+
+        // a reused slot belongs to the new spectator only
+        removed.Should().AllSatisfy(p => session.GetPlayerStatus(p).Should().Be(PlayerConnectionStatus.Disconnected));
+        added.Should().AllSatisfy(p => session.GetPlayerStatus(p).Should().Be(PlayerConnectionStatus.Syncing));
+    }
+
+    static void UpdateUntil(INetcodeSession<GameButtons> session, Func<bool> done)
+    {
+        var watch = Stopwatch.StartNew();
+        while (!done())
+        {
+            if (watch.Elapsed > timeout)
+                throw new TimeoutException("condition not reached");
+
+            session.BeginFrame();
+            Thread.Sleep(1);
+        }
+    }
+
+    static NetcodePlayer[] AddSpectators(INetcodeSession<GameButtons> session, int firstPort)
+    {
+        var spectators = new NetcodePlayer[Max.NumberOfSpectators];
+        for (var i = 0; i < spectators.Length; i++)
+        {
+            spectators[i] = NetcodePlayer.CreateSpectator(firstPort + i);
+            session.AddPlayer(spectators[i]).Should().Be(ResultCode.Ok);
+        }
+
+        return spectators;
     }
 }
