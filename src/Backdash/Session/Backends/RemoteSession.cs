@@ -46,14 +46,10 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
     readonly ProtocolNetworkEventQueue networkEventQueue;
     readonly PluginManager plugins;
 
-    delegate Frame GetMinFramePlayers();
-
-    readonly GetMinFramePlayers getMinFramePlayers;
-
     bool isSynchronizing = true;
     int nextSyncInterval;
     FrameSpan currentDynamicFrameDelay;
-    Frame nextSpectatorFrame = Frame.Zero;
+    readonly Frame[] nextSpectatorFrames = new Frame[Max.NumberOfSpectators];
     Frame nextListenerFrame = Frame.Zero;
     INetcodeSessionHandler callbacks;
     SynchronizedInput<TInput>[] syncInputBuffer = [];
@@ -88,7 +84,6 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
 
         inputComparer = services.InputComparer;
         confirmedInputComparer = ConfirmedInputComparer<TInput>.Create(services.InputComparer);
-        getMinFramePlayers = NumberOfPlayers <= 2 ? MinimumFrame2Players : MinimumFrameNPlayers;
 
         inputSerializer = services.InputSerializer;
         inputGroupSerializer = new ConfirmedInputsSerializer<TInput>(inputSerializer);
@@ -288,22 +283,38 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         return result;
     }
 
+    bool TryRegister(NetcodePlayer player, HashSet<NetcodePlayer> group, int index)
+    {
+        // check identity before mutating: the same instance may already be registered,
+        // and changing its index would corrupt the hash sets it lives in
+        if (allPlayers.ContainsKey(player.Id))
+            return false;
+
+        player.SetQueue(index);
+        if (!group.Add(player))
+        {
+            player.SetQueue(-1);
+            return false;
+        }
+
+        allPlayers.Add(player.Id, player);
+        return true;
+    }
+
     public ResultCode AddLocalPlayer(NetcodePlayer player)
     {
         ArgumentNullException.ThrowIfNull(player);
         if (!player.IsLocal())
             return ResultCode.InvalidNetcodePlayer;
 
-        if (addedPlayers.Count >= Max.NumberOfPlayers)
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
+        if (addedPlayers.Count >= options.NumberOfPlayers)
             return ResultCode.TooManyPlayers;
 
-        player.SetQueue(addedPlayers.Count);
-
-        if (!allPlayers.TryAdd(player.Id, player) || !addedPlayers.Add(player))
-        {
-            player.SetQueue(-1);
+        if (!TryRegister(player, addedPlayers, addedPlayers.Count))
             return ResultCode.DuplicatedPlayer;
-        }
 
         endpoints.Add(null);
         IncrementInputBufferSize();
@@ -318,15 +329,14 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         if (!player.IsRemote() || player.EndPoint is null)
             return ResultCode.InvalidNetcodePlayer;
 
-        if (addedPlayers.Count >= Max.NumberOfPlayers)
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
+        if (addedPlayers.Count >= options.NumberOfPlayers)
             return ResultCode.TooManyPlayers;
 
-        player.SetQueue(addedPlayers.Count);
-        if (!allPlayers.TryAdd(player.Id, player) || !addedPlayers.Add(player))
-        {
-            player.SetQueue(-1);
+        if (!TryRegister(player, addedPlayers, addedPlayers.Count))
             return ResultCode.DuplicatedPlayer;
-        }
 
         var protocol = peerConnectionFactory.Create(
             new(player, player.EndPoint, localConnections, syncNumber),
@@ -350,19 +360,23 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         if (!player.IsSpectator() || player.EndPoint is null)
             return ResultCode.InvalidNetcodePlayer;
 
-        if (spectators.Count >= Max.NumberOfSpectators)
+        if (allPlayers.ContainsKey(player.Id) || IsDisconnectingSpectator(player))
+            return ResultCode.DuplicatedPlayer;
+
+        if (addedSpectators.Count >= Max.NumberOfSpectators)
             return ResultCode.TooManySpectators;
 
         // Currently, we can only add spectators before the game starts.
         if (!isSynchronizing)
             return ResultCode.AlreadySynchronized;
 
-        player.SetQueue(spectators.Count);
-        if (!allPlayers.TryAdd(player.Id, player) || !addedSpectators.Add(player))
-        {
-            player.SetQueue(-1);
+        // a removed spectator leaves its slot behind: reuse it, so entries and exits do not exhaust the limit
+        var slot = FindFreeSpectatorSlot();
+        if (slot >= Max.NumberOfSpectators) // the removed ones are still disconnecting
+            return ResultCode.TooManySpectators;
+
+        if (!TryRegister(player, addedSpectators, slot))
             return ResultCode.DuplicatedPlayer;
-        }
 
         var protocol = peerConnectionFactory.Create(
             new(player, player.EndPoint, localConnections, syncNumber),
@@ -371,8 +385,19 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
             confirmedInputComparer
         );
 
+        if (slot < spectators.Count)
+        {
+            var previous = spectators[slot];
+            peerObservers.Remove(previous.GetUdpObserver());
+            plugins.OnEndpointClosed(this, previous.Address, previous.Player);
+            previous.Dispose();
+            spectators[slot] = protocol;
+        }
+        else
+            spectators.Add(protocol);
+
+        nextSpectatorFrames[slot] = Frame.Zero;
         peerObservers.Add(protocol.GetUdpObserver());
-        spectators.Add(protocol);
         logger.Write(LogLevel.Information, $"Adding {player} at {player.EndPoint}");
         protocol.Synchronize();
         plugins.OnEndpointAdded(this, player.EndPoint, player);
@@ -421,36 +446,33 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         {
             if (currEp is not null)
             {
-                if (inputPadding.Length > 0)
+                var paddingOk = true;
+                foreach (var paddingInput in inputPadding)
                 {
-                    var paddingOk = true;
-                    foreach (var paddingInput in inputPadding)
-                    {
-                        var paddingResult = currEp.SendInput(in paddingInput);
-                        if (paddingResult is SendInputResult.Ok) continue;
-                        paddingOk = false;
-                        logger.Write(LogLevel.Warning,
-                            $"Unable to send padding input to queue {currEp.Player.Index}, {paddingResult}");
-                        break;
-                    }
-
-                    if (!paddingOk)
-                    {
-                        sent = false;
-                        continue;
-                    }
+                    var paddingResult = currEp.SendInput(in paddingInput);
+                    if (paddingResult is SendInputResult.Ok) continue;
+                    paddingOk = false;
+                    logger.Write(LogLevel.Warning,
+                        $"Unable to send padding input to queue {currEp.Player.Index}, {paddingResult}");
+                    break;
                 }
 
-                var result = currEp.SendInput(in input);
-
-                if (result is not SendInputResult.Ok)
-                {
+                if (!paddingOk)
                     sent = false;
-                    logger.Write(LogLevel.Warning,
-                        $"Unable to send input to queue {currEp.Player.Index}, {result}");
+                else
+                {
+                    var result = currEp.SendInput(in input);
+
+                    if (result is not SendInputResult.Ok)
+                    {
+                        sent = false;
+                        logger.Write(LogLevel.Warning,
+                            $"Unable to send input to queue {currEp.Player.Index}, {result}");
+                    }
                 }
             }
 
+            // always advance: a 'continue' here would spin forever on the same endpoint
             currEp = ref Unsafe.Add(ref currEp, 1)!;
         }
 
@@ -516,7 +538,10 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
     {
         if (!IsPlayerKnown(player)) return PlayerConnectionStatus.Unknown;
         if (player.IsLocal()) return PlayerConnectionStatus.Local;
-        if (player.IsSpectator()) return spectators[player.Index].Status.ToPlayerStatus();
+        if (player.IsSpectator())
+            return OwnsSpectatorSlot(player)
+                ? spectators[player.Index].Status.ToPlayerStatus()
+                : PlayerConnectionStatus.Disconnected; // removed, and its slot was given to another spectator
         var endpoint = endpoints[player.Index];
         if (endpoint?.IsRunning == true)
             return localConnections.IsConnected(player)
@@ -684,7 +709,7 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
             MaxPing = Math.Max(MaxPing, endpoint.Ping);
         }
 
-        var minConfirmedFrame = getMinFramePlayers();
+        var minConfirmedFrame = NumberOfPlayers <= 2 ? MinimumFrame2Players() : MinimumFrameNPlayers();
         ThrowIf.Assert(minConfirmedFrame != Frame.MaxValue);
         logger.Write(LogLevel.Trace, $"last confirmed frame in p2p backend is {minConfirmedFrame}");
 
@@ -745,18 +770,35 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
     {
         if (NumberOfSpectators <= 0) return;
 
-        GameInput<ConfirmedInputs<TInput>> confirmed = new(nextSpectatorFrame);
-        while (nextSpectatorFrame <= minConfirmedFrame)
+        GameInput<ConfirmedInputs<TInput>> confirmed = new();
+        for (var s = 0; s < specs.Length; s++)
         {
-            if (!synchronizer.GetConfirmedInputGroup(nextSpectatorFrame, ref confirmed))
-                break;
+            var spectator = specs[s];
+            if (!spectator.IsRunning) continue;
 
-            logger.Write(LogLevel.Trace, $"pushing frame {nextSpectatorFrame} to spectators");
-            for (var s = 0; s < specs.Length; s++)
-                if (specs[s].IsRunning)
-                    specs[s].SendInput(in confirmed);
+            // each spectator has its own position: one that is slow to ack must not lose frames
+            ref var nextFrame = ref nextSpectatorFrames[s];
+            if (minConfirmedFrame.Number - nextFrame.Number >= options.InputQueueLength)
+            {
+                // the inputs it needs were already overwritten in the input queues: it can not catch up
+                logger.Write(LogLevel.Warning,
+                    $"{spectator.Player} is too far behind (frame {nextFrame.Number}), disconnecting");
+                RemoveSpectator(spectator.Player);
+                continue;
+            }
 
-            nextSpectatorFrame++;
+            while (nextFrame <= minConfirmedFrame)
+            {
+                if (!synchronizer.GetConfirmedInputGroup(nextFrame, ref confirmed))
+                    break;
+
+                // queue full (not acking yet): send the same frame again on the next update
+                if (spectator.SendInput(in confirmed) is SendInputResult.FullQueue)
+                    break;
+
+                logger.Write(LogLevel.Trace, $"pushing frame {nextFrame} to {spectator.Player}");
+                nextFrame++;
+            }
         }
     }
 
@@ -793,8 +835,41 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         CheckInitialSync();
     }
 
+    int FindFreeSpectatorSlot()
+    {
+        // a slot is free once its spectator was removed and the connection finished disconnecting:
+        // its disconnect event was already raised, so disposing it does not raise another one
+        for (var i = 0; i < spectators.Count; i++)
+            if (spectators[i].Status is ProtocolStatus.Disconnected && !allPlayers.ContainsKey(spectators[i].Player.Id))
+                return i;
+
+        return spectators.Count;
+    }
+
+    // the same instance can be added again only after its old connection is gone:
+    // its late disconnect event would be taken as coming from the new one
+    bool IsDisconnectingSpectator(NetcodePlayer player)
+    {
+        for (var i = 0; i < spectators.Count; i++)
+            if (ReferenceEquals(spectators[i].Player, player) &&
+                spectators[i].Status is not ProtocolStatus.Disconnected)
+                return true;
+
+        return false;
+    }
+
+    // a removed spectator keeps its index, so after its slot is reused the index points to another spectator
+    bool OwnsSpectatorSlot(NetcodePlayer player) =>
+        player.Index >= 0
+        && player.Index < spectators.Count
+        && ReferenceEquals(spectators[player.Index].Player, player);
+
     void RemoveSpectator(NetcodePlayer player)
     {
+        // a late event of a removed spectator (still queued when its slot was reused)
+        // must not touch the spectator that now owns the slot
+        if (!OwnsSpectatorSlot(player)) return;
+
         spectators[player.Index].Disconnect();
         addedSpectators.Remove(player);
         allPlayers.Remove(player.Id);

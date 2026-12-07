@@ -1,5 +1,5 @@
-dotnet build -c Release %~dp0\..\..
-@pushd %~dp0\..\..\bin\Release\net8.0
+dotnet build -c Release %~dp0..\..
+@pushd %~dp0..\..\bin\Release\net10.0
 del *.log
 del logs\*.log
 @set LOBBY_SERVER_URL=https://lobby-server.fly.dev

@@ -86,6 +86,7 @@ sealed class Synchronizer<TInput> where TInput : unmanaged
     public void SetLastConfirmedFrame(Frame frame)
     {
         lastConfirmedFrame = frame;
+        checksumStore.SetLastConfirmedFrame(frame);
         if (lastConfirmedFrame.Number <= 0)
             return;
 

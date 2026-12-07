@@ -230,7 +230,8 @@ public sealed record ProtocolOptions
         ThrowIf.NotPositive(MaxPendingInputs);
         ThrowIf.NotPositive(MaxPackageQueue);
         ThrowIf.NotPositive(NumberOfSyncRoundTrips);
-        ThrowIf.NotPositive(MaxSequenceDistance);
+        // sequence numbers are ushort: a distance of half the range or more disables the out-of-order check
+        ThrowIf.NotInRange(MaxSequenceDistance, 1, 1 << 15);
         ThrowIf.NotPositive(MaxSyncRetries);
         ThrowIf.NotPositive(ConsistencyCheckStoreSize);
         ThrowIf.NotPositive(KeepAliveInterval);

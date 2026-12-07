@@ -74,6 +74,11 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         ArgumentNullException.ThrowIfNull(syncTestOptions);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(syncTestOptions.CheckDistanceFrames);
 
+        // rolling back N frames needs the state from N frames ago still in the store:
+        // increase PredictionFrames or SaveStateCount for a larger check distance
+        ArgumentOutOfRangeException.ThrowIfGreaterThanOrEqual(
+            syncTestOptions.CheckDistanceFrames, options.TotalSavedFramesAllowed);
+
         this.options = options;
         checkDistance = new(syncTestOptions.CheckDistanceFrames);
         logStateOnDesync = syncTestOptions.LogStateOnDesync;
@@ -112,7 +117,7 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         numberSerializer = synchronizer.NumberSerializer;
     }
 
-    public void Dispose() => tsc.SetResult();
+    public void Dispose() => tsc.TrySetResult();
 
     public async ValueTask DisposeAsync()
     {
@@ -161,7 +166,7 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
     public async ValueTask WaitUntilFinish(CancellationToken stoppingToken = default)
     {
         // ReSharper disable once MethodSupportsCancellation
-        tsc.SetCanceled(stoppingToken);
+        tsc.TrySetCanceled(stoppingToken);
         await backGroundJobTask.WaitAsync(stoppingToken).ConfigureAwait(false);
     }
 
@@ -186,16 +191,24 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         if (!player.IsLocal())
             return ResultCode.InvalidNetcodePlayer;
 
-        if (addedPlayers.Count >= Max.NumberOfPlayers)
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
+        if (addedPlayers.Count >= options.NumberOfPlayers)
             return ResultCode.TooManyPlayers;
 
+        // check identity before mutating: the same instance may already be registered
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
         player.SetQueue(addedPlayers.Count);
-        if (!addedPlayers.TryAdd(player, new()) || !allPlayers.TryAdd(player.Id, player))
+        if (!addedPlayers.TryAdd(player, new()))
         {
             player.SetQueue(-1);
             return ResultCode.DuplicatedPlayer;
         }
 
+        allPlayers.Add(player.Id, player);
         return ResultCode.Ok;
     }
 
@@ -207,12 +220,17 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         if (addedSpectators.Count >= Max.NumberOfSpectators)
             return ResultCode.TooManyPlayers;
 
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
         player.SetQueue(addedSpectators.Count);
-        if (!allPlayers.TryAdd(player.Id, player) || !addedSpectators.Add(player))
+        if (!addedSpectators.Add(player))
         {
             player.SetQueue(-1);
             return ResultCode.DuplicatedPlayer;
         }
+
+        allPlayers.Add(player.Id, player);
 
         return ResultCode.Ok;
     }

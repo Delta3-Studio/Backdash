@@ -27,6 +27,9 @@ record struct Header(MessageType Type)
             Type = reader.ReadAsUInt16<MessageType>();
             SyncNumber = reader.ReadUInt16();
             SequenceNumber = reader.ReadUInt16();
+
+            if (Type > MessageType.ConsistencyCheckFail)
+                Type = MessageType.Unknown;
         }
         catch
         {

@@ -3,6 +3,7 @@ using System.Numerics;
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
 using System.Text;
+using System.Text.Unicode;
 using Backdash.Core;
 using Backdash.Data;
 using Backdash.Network;
@@ -114,8 +115,9 @@ public readonly ref struct BinaryBufferReader
     [MethodImpl(MethodImplOptions.AggressiveInlining)]
     public ReadOnlySpan<T> AllocSpan<T>(int size) where T : struct
     {
-        var span = CurrentBuffer[..(size * Unsafe.SizeOf<T>())];
-        Advance(size);
+        var byteCount = size * Unsafe.SizeOf<T>();
+        var span = CurrentBuffer[..byteCount];
+        Advance(byteCount);
         return MemoryMarshal.Cast<byte, T>(span);
     }
 
@@ -360,9 +362,13 @@ public readonly ref struct BinaryBufferReader
     /// <summary>Reads a span of UTF8 <see cref="char" /> from the buffer into <paramref name="values" />.</summary>
     public void ReadUtf8String(in Span<char> values)
     {
-        var byteCount = Encoding.UTF8.GetByteCount(values);
-        Encoding.UTF8.GetChars(CurrentBuffer[..byteCount], values);
-        Advance(byteCount);
+        Utf8.ToUtf16(CurrentBuffer, values, out var bytesRead, out var charsWritten,
+            replaceInvalidSequences: false, isFinalBlock: false);
+
+        if (charsWritten != values.Length)
+            throw new NetcodeDeserializationException(typeof(string), "invalid UTF8 string data");
+
+        Advance(bytesRead);
     }
 
     /// <summary>Reads a list of UTF8 <see cref="char" /> from the buffer into <paramref name="values" />.</summary>

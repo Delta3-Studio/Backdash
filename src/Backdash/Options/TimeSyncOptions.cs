@@ -48,5 +48,6 @@ public sealed record TimeSyncOptions
         ThrowIf.Negative(MinFrameAdvantage);
         ThrowIf.NotPositive(MaxFrameAdvantage);
         ArgumentOutOfRangeException.ThrowIfGreaterThan(MinFrameAdvantage, MaxFrameAdvantage);
+        ArgumentOutOfRangeException.ThrowIfGreaterThan(MinUniqueFrames, FrameWindowSize);
     }
 }

@@ -165,7 +165,7 @@ public sealed record NetcodeOptions
     ///     Custom metadata. <br/>
     ///     Useful for <see cref="INetcodePlugin"/> implementations.
     /// </summary>
-    public Dictionary<string, object> Meta { get; } = [];
+    public Dictionary<string, object> Meta { get; init; } = [];
 
     internal void EnsureDefaults()
     {
@@ -180,12 +180,19 @@ public sealed record NetcodeOptions
         ThrowIf.NotPositive(InputQueueLength);
         ThrowIf.NotPositive(PredictionFrames);
         ThrowIf.Negative(PredictionFramesOffset);
-        ThrowIf.NotPositive(InputDelayFrames);
+        ThrowIf.Negative(InputDelayFrames);
         ThrowIf.Negative(SaveStateCount);
         ThrowIf.NotPositive(StateSizeHint);
         ThrowIf.NotPositive(FrameRate);
         ThrowIf.Negative(MaxDynamicFrameDelay);
         ThrowIf.Negative(DynamicFrameDelayPing);
+        ThrowIf.NotFinite(DynamicFrameDelayPing);
+        ThrowIf.NotFinite(RollbackFramesSmoothFactor);
+
+        // the input queue must hold every frame between the last confirmed and the current one plus the delay
+        // PredictionFrames + InputDelayFrames + MaxDynamicFrameDelay + 1
+        ArgumentOutOfRangeException.ThrowIfLessThan(InputQueueLength,
+            PredictionFrames + InputDelayFrames + MaxDynamicFrameDelay + 1);
 
         if (MaxDynamicFrameDelay is 0 || DynamicFrameDelayPing is 0)
             DynamicFrameDelayEnabled = false;
@@ -205,7 +212,7 @@ public sealed record NetcodeOptions
 
         ThrowIf.NotPositive(SpectatorInputBufferLength);
         if (LocalPort is 0)
-            LocalPort = NetUtils.FindFreePort();
+            LocalPort = NetUtils.FindFreePort(UseIPv6);
 
         ThrowIf.NotInRange(LocalPort, 1, ushort.MaxValue);
 
@@ -213,11 +220,19 @@ public sealed record NetcodeOptions
         Protocol.Validate();
     }
 
-    internal NetcodeOptions CloneOptions() =>
-        this with
+    internal NetcodeOptions CloneOptions()
+    {
+        ArgumentNullException.ThrowIfNull(Protocol);
+        ArgumentNullException.ThrowIfNull(TimeSync);
+        ArgumentNullException.ThrowIfNull(Logger);
+        ArgumentNullException.ThrowIfNull(Meta);
+
+        return this with
         {
             TimeSync = TimeSync with { },
             Protocol = Protocol with { },
             Logger = Logger with { },
+            Meta = new(Meta),
         };
+    }
 }

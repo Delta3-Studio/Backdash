@@ -31,6 +31,7 @@ sealed class ProtocolInputEventQueue<TInput> : IDisposable, IProtocolInputEventP
         });
 
     public bool TryConsume(out GameInputEvent<TInput> nextEvent) => channel.Reader.TryRead(out nextEvent);
+    public bool TryPeek(out GameInputEvent<TInput> nextEvent) => channel.Reader.TryPeek(out nextEvent);
     public bool Publish(in GameInputEvent<TInput> evt) => !disposed && channel.Writer.TryWrite(evt);
 
     public void Dispose()

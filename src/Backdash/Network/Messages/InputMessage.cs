@@ -39,13 +39,8 @@ struct InputMessage : IEquatable<InputMessage>, IUtf8SpanFormattable
         writer.Write(in PeerCount);
 
         ReadOnlySpan<ConnectStatus> peerStatuses = PeerConnectStatus;
-        ref var currentPeerStatus = ref MemoryMarshal.GetReference(peerStatuses);
-        ref var limitPeerStatus = ref Unsafe.Add(ref currentPeerStatus, PeerCount);
-        while (Unsafe.IsAddressLessThan(ref currentPeerStatus, ref limitPeerStatus))
-        {
-            currentPeerStatus.Serialize(writer);
-            currentPeerStatus = ref Unsafe.Add(ref currentPeerStatus, 1)!;
-        }
+        foreach (ref readonly var peerStatus in peerStatuses[..PeerCount])
+            peerStatus.Serialize(writer);
 
         writer.Write(in InputSize);
         writer.Write(in NumBits);
@@ -59,18 +54,23 @@ struct InputMessage : IEquatable<InputMessage>, IUtf8SpanFormattable
         DisconnectRequested = reader.ReadBoolean();
         PeerCount = reader.ReadByte();
 
+        if (PeerCount > Max.NumberOfPlayers)
+            throw new NetcodeDeserializationException(typeof(InputMessage),
+                $"invalid peer count {PeerCount} (max {Max.NumberOfPlayers})");
+
         Span<ConnectStatus> peerStatuses = PeerConnectStatus;
-        ref var currentPeerStatus = ref MemoryMarshal.GetReference(peerStatuses);
-        ref var limitPeerStatus = ref Unsafe.Add(ref currentPeerStatus, PeerCount);
-        while (Unsafe.IsAddressLessThan(ref currentPeerStatus, ref limitPeerStatus))
-        {
-            currentPeerStatus.Deserialize(reader);
-            currentPeerStatus = ref Unsafe.Add(ref currentPeerStatus, 1)!;
-        }
+        foreach (ref var peerStatus in peerStatuses[..PeerCount])
+            peerStatus.Deserialize(reader);
 
         InputSize = reader.ReadByte();
         NumBits = reader.ReadUInt16();
-        reader.Read(Bits[..ByteSize.BitsToBytes(NumBits)]);
+
+        var numBytes = ByteSize.BitsToBytes(NumBits);
+        if (numBytes > Max.CompressedBytes || numBytes > reader.FreeCapacity)
+            throw new NetcodeDeserializationException(typeof(InputMessage),
+                $"invalid input bit count {NumBits}");
+
+        reader.Read(Bits[..numBytes]);
     }
 
     public readonly bool TryFormat(
@@ -91,11 +91,11 @@ struct InputMessage : IEquatable<InputMessage>, IUtf8SpanFormattable
         PeerConnectStatus.Equals(other.PeerConnectStatus) &&
         Bits.Equals(other.Bits);
 
-    public readonly override bool Equals(object? obj) => obj is InputMessage other && Equals(in other);
+    public override readonly bool Equals(object? obj) => obj is InputMessage other && Equals(in other);
 
     readonly bool IEquatable<InputMessage>.Equals(InputMessage other) => Equals(in other);
 
-    public readonly override int GetHashCode() => HashCode.Combine(
+    public override readonly int GetHashCode() => HashCode.Combine(
         PeerCount, PeerConnectStatus, StartFrame,
         DisconnectRequested, AckFrame, NumBits, InputSize,
         Bits
@@ -112,7 +112,7 @@ struct PeerStatusBuffer : IEquatable<PeerStatusBuffer>
     ConnectStatus element0;
     public PeerStatusBuffer(ReadOnlySpan<ConnectStatus> buffer) => buffer.CopyTo(this);
 
-    public readonly override string ToString()
+    public override readonly string ToString()
     {
         ReadOnlySpan<ConnectStatus> values = this;
         StringBuilder builder = new();
@@ -137,9 +137,9 @@ struct PeerStatusBuffer : IEquatable<PeerStatusBuffer>
         return builder.ToString();
     }
 
-    public readonly override int GetHashCode() => Mem.GetHashCode<ConnectStatus>(this);
+    public override readonly int GetHashCode() => Mem.GetHashCode<ConnectStatus>(this);
     public readonly bool Equals(PeerStatusBuffer other) => this[..].SequenceEqual(other);
-    public readonly override bool Equals(object? obj) => obj is PeerStatusBuffer other && Equals(other);
+    public override readonly bool Equals(object? obj) => obj is PeerStatusBuffer other && Equals(other);
 }
 
 [Serializable, InlineArray(Max.CompressedBytes)]
@@ -148,12 +148,12 @@ struct InputMessageBuffer : IEquatable<InputMessageBuffer>
     byte element0;
     public InputMessageBuffer(ReadOnlySpan<byte> bits) => bits.CopyTo(this);
 
-    public readonly override string ToString() => Mem.GetBitString(this);
-    public readonly override int GetHashCode() => Mem.GetHashCode<byte>(this);
+    public override readonly string ToString() => Mem.GetBitString(this);
+    public override readonly int GetHashCode() => Mem.GetHashCode<byte>(this);
 
     public readonly bool Equals(in InputMessageBuffer other) => Mem.EqualBytes(this, other, truncate: true);
 
-    public readonly override bool Equals(object? obj) => obj is InputMessageBuffer other && Equals(other);
+    public override readonly bool Equals(object? obj) => obj is InputMessageBuffer other && Equals(other);
 
     readonly bool IEquatable<InputMessageBuffer>.Equals(InputMessageBuffer other) => Equals(in other);
 }

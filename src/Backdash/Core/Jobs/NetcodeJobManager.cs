@@ -162,6 +162,8 @@ sealed class NetcodeJobManager(Logger logger) : IDisposable
 
     public void ThrowIfError()
     {
+        if (exceptions.IsEmpty) return;
+
         List<Exception> errors = [];
         while (exceptions.TryDequeue(out var error))
             errors.Add(error);

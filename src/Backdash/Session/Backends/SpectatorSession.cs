@@ -16,10 +16,7 @@ using Backdash.Synchronizing.State;
 
 namespace Backdash.Backends;
 
-sealed class SpectatorSession<TInput> :
-    INetcodeSession<TInput>,
-    IProtocolInputEventPublisher<ConfirmedInputs<TInput>>
-    where TInput : unmanaged
+sealed class SpectatorSession<TInput> : INetcodeSession<TInput> where TInput : unmanaged
 {
     readonly Logger logger;
     readonly PeerClient<ProtocolMessage> udp;
@@ -33,6 +30,9 @@ sealed class SpectatorSession<TInput> :
     readonly FrozenDictionary<Guid, NetcodePlayer> playerMap;
     readonly IDeterministicRandom<TInput> random;
     readonly ProtocolNetworkEventQueue networkEventQueue;
+
+    // inputs are published by the network receive thread and consumed on the game thread
+    readonly ProtocolInputEventQueue<ConfirmedInputs<TInput>> hostInputQueue = new();
     readonly PluginManager plugins;
 
     INetcodeSessionHandler callbacks;
@@ -95,7 +95,7 @@ sealed class SpectatorSession<TInput> :
             new(new(0, PlayerType.Remote, hostEndpoint), hostEndpoint, localConnections, magicNumber);
 
         var inputGroupComparer = ConfirmedInputComparer<TInput>.Create(services.InputComparer);
-        host = peerConnectionFactory.Create(protocolState, inputGroupSerializer, this, inputGroupComparer);
+        host = peerConnectionFactory.Create(protocolState, inputGroupSerializer, hostInputQueue, inputGroupComparer);
 
         fakePlayers = Enumerable.Range(0, options.NumberOfPlayers)
             .Select(x => new NetcodePlayer((sbyte)x, PlayerType.Remote)).ToFrozenSet();
@@ -141,6 +141,7 @@ sealed class SpectatorSession<TInput> :
     {
         logger.Dispose();
         networkEventQueue.Dispose();
+        hostInputQueue.Dispose();
         jobManager.Dispose();
     }
 
@@ -193,6 +194,7 @@ sealed class SpectatorSession<TInput> :
         host.Update();
         jobManager.ThrowIfError();
         if (isSynchronizing || closed) return;
+        ConsumeHostInputs();
 
         if (lastReceivedInputTime > 0 &&
             Stopwatch.GetElapsedTime(lastReceivedInputTime) > options.Protocol.DisconnectTimeout)
@@ -356,13 +358,25 @@ sealed class SpectatorSession<TInput> :
     public void LoadSnapshot(StateSnapshot snapshot) =>
         throw new InvalidOperationException("Loading snapshot is not support by this session type");
 
-    bool IProtocolInputEventPublisher<ConfirmedInputs<TInput>>.Publish(in GameInputEvent<ConfirmedInputs<TInput>> evt)
+    void ConsumeHostInputs()
     {
-        lastReceivedInputTime = Stopwatch.GetTimestamp();
-        var (_, input) = evt;
-        inputs[input.Frame.Number % inputs.Length] = input;
-        host.SetLocalFrameNumber(input.Frame, TargetFrameRate);
-        return host.SendInputAck();
+        var lastFrame = Frame.Null;
+        while (hostInputQueue.TryPeek(out var evt))
+        {
+            lastReceivedInputTime = Stopwatch.GetTimestamp();
+
+            // keep it queued while its slot still holds an input not consumed yet
+            if (evt.Input.Frame.Number >= CurrentFrame.Number + inputs.Length)
+                break;
+
+            hostInputQueue.TryConsume(out _);
+            inputs[evt.Input.Frame.Number % inputs.Length] = evt.Input;
+            lastFrame = evt.Input.Frame;
+        }
+
+        if (lastFrame.IsNull) return;
+        host.SetLocalFrameNumber(lastFrame, TargetFrameRate);
+        host.SendInputAck();
     }
 
     bool INetcodeSession.TryGetRemotePlayer([NotNullWhen(true)] out NetcodePlayer? player)

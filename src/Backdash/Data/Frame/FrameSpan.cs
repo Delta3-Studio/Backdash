@@ -159,7 +159,8 @@ public readonly record struct FrameSpan :
     Frame ValidateFrame(FrameSpan result)
     {
         if (result.IsNegative) return Frame.Zero;
-        return result.Frames > Frames ? Frame.Null : result.ToFrame();
+        // valid frames are [0, Frames)
+        return result.Frames >= Frames ? Frame.Null : result.ToFrame();
     }
 
     /// <summary>

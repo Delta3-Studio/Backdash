@@ -133,20 +133,37 @@ sealed class PeerClient<T> : INetcodeJob, IDisposable, IAsyncDisposable where T 
             {
                 break;
             }
-            catch (SocketException ex)
+            catch (SocketException ex) when (IsTransientSocketError(ex.SocketErrorCode))
             {
-                if (logger.EnabledLevel is not LogLevel.None)
-                    logger.Write(LogLevel.Error, $"Socket send error: {ex}");
+                logger.Write(LogLevel.Warning, $"Socket send error: {ex.Message}");
+            }
+            catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
+            {
+                logger.Write(LogLevel.Error, $"Socket send error: {ex}");
                 break;
             }
             catch (Exception ex)
             {
-                if (logger.EnabledLevel is not LogLevel.None)
-                    logger.Write(LogLevel.Error, $"Socket send error: {ex}");
-                break;
+                // serialization or callback failure: drop the message and keep sending
+                logger.Write(LogLevel.Error, $"Message send error: {ex}");
             }
         }
     }
+
+    /// <summary>
+    ///     Socket errors which affect only a single datagram and must not stop the send/receive loops.
+    /// </summary>
+    static bool IsTransientSocketError(SocketError error) => error is
+        SocketError.MessageSize or
+        SocketError.ConnectionReset or
+        SocketError.NetworkReset or
+        SocketError.HostUnreachable or
+        SocketError.NetworkUnreachable or
+        SocketError.HostDown or
+        SocketError.NetworkDown or
+        SocketError.NoBufferSpaceAvailable or
+        SocketError.WouldBlock or
+        SocketError.TryAgain;
 
     async Task StartReceiving(CancellationToken cancellationToken)
     {
@@ -166,16 +183,14 @@ sealed class PeerClient<T> : INetcodeJob, IDisposable, IAsyncDisposable where T 
             {
                 break;
             }
-            catch (SocketException ex)
+            catch (SocketException ex) when (IsTransientSocketError(ex.SocketErrorCode))
             {
-                if (logger.EnabledLevel is not LogLevel.None)
-                    logger.Write(LogLevel.Error, $"Socket rcv error: {ex}");
-                break;
+                logger.Write(LogLevel.Warning, $"Socket rcv error: {ex.Message}");
+                continue;
             }
             catch (Exception ex)
             {
-                if (logger.EnabledLevel is not LogLevel.None)
-                    logger.Write(LogLevel.Error, $"Socket rcv error: {ex}");
+                logger.Write(LogLevel.Error, $"Socket rcv error: {ex}");
                 break;
             }
 
@@ -185,11 +200,21 @@ sealed class PeerClient<T> : INetcodeJob, IDisposable, IAsyncDisposable where T 
             try
             {
                 serializer.Deserialize(buffer.AsSpan(..receivedSize), ref msg);
+            }
+            catch (Exception ex)
+            {
+                // untrusted data: any failure means a malformed packet, never stop receiving
+                logger.Write(LogLevel.Warning, $"Invalid UDP message ({receivedSize} bytes): {ex.Message}");
+                continue;
+            }
+
+            try
+            {
                 observer.OnPeerMessage(in msg, address, receivedSize);
             }
-            catch (NetcodeDeserializationException ex)
+            catch (Exception ex)
             {
-                logger.Write(LogLevel.Warning, $"UDP Message error: {ex}");
+                logger.Write(LogLevel.Error, $"UDP message handler error: {ex}");
             }
         }
 

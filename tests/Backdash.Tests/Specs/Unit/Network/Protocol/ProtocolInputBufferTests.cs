@@ -152,6 +152,31 @@ public class ProtocolInputBufferTests
         message.Input.NumBits.Should().BeInRange(total - tolerance, total + tolerance);
     }
 
+    [Fact]
+    public void ShouldKeepSendingPendingInputsWhenQueueIsFull()
+    {
+        var faker = GetFakerWithSender();
+        faker.Resolve<ProtocolOptions>().MaxPendingInputs = 4;
+        var queue = faker.Generate<ProtocolInputBuffer<TestInput>>();
+        var sender = faker.Resolve<IMessageSender>();
+        var inputs = Gen.GameInputRange(6);
+
+        for (var i = 0; i < 4; i++)
+            queue.SendInput(inputs[i]).Should().Be(SendInputResult.Ok);
+
+        queue.SendInput(inputs[4]).Should().Be(SendInputResult.FullQueue);
+        queue.SendInput(inputs[5]).Should().Be(SendInputResult.FullQueue);
+
+        queue.PendingNumber.Should().Be(4);
+        var messages = Fake.GetCalls(sender)
+            .Select(x => x.GetArgument<ProtocolMessage>(0).Input)
+            .ToArray();
+
+        messages.Should().HaveCount(6, "pending inputs are resent even when the queue is full");
+        messages[^1].StartFrame.Should().Be(Frame.Zero);
+        DecompressToList(messages[^1]).Should().HaveCount(4);
+    }
+
     static AutoFakeIt GetFaker()
     {
         AutoFakeIt faker = new();

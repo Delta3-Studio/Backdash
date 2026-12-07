@@ -155,16 +155,24 @@ sealed class LocalSession<TInput> : INetcodeSession<TInput> where TInput : unman
         if (!player.IsLocal())
             return ResultCode.InvalidNetcodePlayer;
 
-        if (addedPlayers.Count >= Max.NumberOfPlayers)
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
+
+        if (addedPlayers.Count >= options.NumberOfPlayers)
             return ResultCode.TooManyPlayers;
 
-        player.SetQueue(addedPlayers.Count);
+        // check identity before mutating: the same instance may already be registered
+        if (allPlayers.ContainsKey(player.Id))
+            return ResultCode.DuplicatedPlayer;
 
-        if (!allPlayers.TryAdd(player.Id, player) || !addedPlayers.Add(player))
+        player.SetQueue(addedPlayers.Count);
+        if (!addedPlayers.Add(player))
         {
             player.SetQueue(-1);
             return ResultCode.DuplicatedPlayer;
         }
+
+        allPlayers.Add(player.Id, player);
 
         IncrementInputBufferSize();
 

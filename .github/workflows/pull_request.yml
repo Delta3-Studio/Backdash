@@ -13,18 +13,24 @@ env:
     DOTNET_CLI_TELEMETRY_OPTOUT: true
     GITHUB_ACTIONS: true
 
+permissions:
+    contents: read
+
 jobs:
     build:
         runs-on: ubuntu-latest
+        permissions:
+            contents: read
+            checks: write # test report
         concurrency:
             group: ${{ github.head_ref || github.ref_name }}
             cancel-in-progress: true
         steps:
             -   name: Checkout Branch
-                uses: actions/checkout@v4
+                uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
             -   name: Setup .NET Core
-                uses: actions/setup-dotnet@v4
+                uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
                 with:
                     global-json-file: global.json
 
@@ -42,8 +48,32 @@ jobs:
 
             -   name: Test Result
                 if: ${{ github.actor != 'dependabot[bot]' && (success() || failure()) }}
-                uses: dorny/test-reporter@v1.5.0
+                uses: dorny/test-reporter@0d00bb14cb0cc2c9b8985df6e81dd333188224e1 # v1.5.0
                 with:
                     name: Test Report
                     reporter: dotnet-trx
                     path: tests/**/test_result.xml
+
+    aot:
+        name: Native AOT smoke test
+        runs-on: ubuntu-latest
+        concurrency:
+            group: aot-${{ github.head_ref || github.ref_name }}
+            cancel-in-progress: true
+        steps:
+            -   name: Checkout Branch
+                uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+            -   name: Setup .NET Core
+                uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+                with:
+                    global-json-file: global.json
+
+            -   name: Install Native AOT prerequisites
+                run: sudo apt-get install -y clang zlib1g-dev
+
+            -   name: Publish (fails on trimming and AOT warnings)
+                run: dotnet publish tests/Backdash.AotSmoke --configuration Release --runtime linux-x64 --output ./aot
+
+            -   name: Run
+                run: ./aot/Backdash.AotSmoke
