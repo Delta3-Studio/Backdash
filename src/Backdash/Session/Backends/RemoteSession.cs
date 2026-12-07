@@ -851,7 +851,8 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
     bool IsDisconnectingSpectator(NetcodePlayer player)
     {
         for (var i = 0; i < spectators.Count; i++)
-            if (ReferenceEquals(spectators[i].Player, player) && spectators[i].Status is not ProtocolStatus.Disconnected)
+            if (ReferenceEquals(spectators[i].Player, player) &&
+                spectators[i].Status is not ProtocolStatus.Disconnected)
                 return true;
 
         return false;

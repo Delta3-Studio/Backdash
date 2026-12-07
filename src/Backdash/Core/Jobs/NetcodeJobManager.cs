@@ -162,7 +162,6 @@ sealed class NetcodeJobManager(Logger logger) : IDisposable
 
     public void ThrowIfError()
     {
-        // called every frame: avoid allocating on the happy path
         if (exceptions.IsEmpty) return;
 
         List<Exception> errors = [];

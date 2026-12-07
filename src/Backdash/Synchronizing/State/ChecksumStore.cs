@@ -2,13 +2,7 @@ namespace Backdash.Synchronizing.State;
 
 /// <summary>
 ///     Ring buffer of frame checksums.
-///     Written by the game thread and read by the network receive thread, so each entry
-///     (frame + checksum) is packed into a single <see cref="long" /> to be read and written atomically.
 /// </summary>
-/// <remarks>
-///     Only checksums of confirmed frames are returned: a frame simulated with predicted inputs
-///     may still be rolled back, and comparing it with a peer gives false mismatches.
-/// </remarks>
 sealed class ChecksumStore
 {
     const long EmptyEntry = -1L;
@@ -32,9 +26,6 @@ sealed class ChecksumStore
         Volatile.Write(ref data[frame.Number % data.Length], Pack(frame, checksum));
     }
 
-    /// <summary>
-    ///     Sets the last frame with all inputs confirmed. Until it is set, no checksum is returned.
-    /// </summary>
     public void SetLastConfirmedFrame(Frame frame) => Volatile.Write(ref lastConfirmedFrame, frame.Number);
 
     public Checksum Get(Frame frame)

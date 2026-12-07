@@ -362,7 +362,6 @@ public readonly ref struct BinaryBufferReader
     /// <summary>Reads a span of UTF8 <see cref="char" /> from the buffer into <paramref name="values" />.</summary>
     public void ReadUtf8String(in Span<char> values)
     {
-        // decode exactly values.Length chars, advancing by the number of bytes actually consumed
         Utf8.ToUtf16(CurrentBuffer, values, out var bytesRead, out var charsWritten,
             replaceInvalidSequences: false, isFinalBlock: false);
 
