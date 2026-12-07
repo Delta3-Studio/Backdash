@@ -1,5 +1,5 @@
 dotnet build -c Release %~dp0\..\..
-pushd %~dp0\..\..\bin\Release\net8.0
+pushd %~dp0\..\..\bin\Release\net10.0
 del *.log
 del logs\*.log
 start SpaceWar 9000 4 local 127.0.0.1:9001 127.0.0.1:9002 127.0.0.1:9003
