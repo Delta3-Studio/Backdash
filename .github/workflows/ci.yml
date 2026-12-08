@@ -19,10 +19,10 @@ jobs:
             cancel-in-progress: true
         steps:
             -   name: Checkout Branch
-                uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+                uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             -   name: Setup .NET Core
-                uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+                uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
                 with:
                     global-json-file: global.json
 
@@ -40,7 +40,7 @@ jobs:
 
             -   name: Test Result
                 if: ${{ github.actor != 'dependabot[bot]' && (success() || failure()) }}
-                uses: dorny/test-reporter@0d00bb14cb0cc2c9b8985df6e81dd333188224e1 # v1.5.0
+                uses: dorny/test-reporter@d1b5dff021aa968b288b02285a8bf47471c5928a # v3.2.0
                 with:
                     name: Test Report
                     reporter: dotnet-trx
@@ -51,7 +51,7 @@ jobs:
                 run: dotnet nuke generate-report --no-logo
 
             -   name: Create CheckRun for code Coverage
-                uses: LouisBrunner/checks-action@3d24d4813a797720cc4e2080a50bdafb3373aef1 # v1.2.0
+                uses: LouisBrunner/checks-action@937cbbcde3259005b50746dc91cde29098aac2ff # v3.1.0
                 if: ${{ github.actor != 'dependabot[bot]' }}
                 with:
                     token: ${{ secrets.GITHUB_TOKEN }}
@@ -80,10 +80,10 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             -   name: Checkout Branch
-                uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+                uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
 
             -   name: Setup .NET Core
-                uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4.3.1
+                uses: actions/setup-dotnet@0f4a354dd5547a28c70b7853dbd95d5b67886e73 # v6.1.0
                 with:
                     global-json-file: global.json
 
