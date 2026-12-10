@@ -1,8 +1,41 @@
 -   name: Introduction
     href: introduction.md
 
--   name: Developer Guide
-    href: developer_guide.md
+-   name: Getting Started
+    href: getting_started.md
+
+-   name: Session Configuration
+    href: configuration.md
 
 -   name: Best Practices and Troubleshooting
     href: troubleshooting.md
+
+-   name: Plugins
+    href: plugins.md
+
+-   name: Advanced
+    items:
+        -   name: Session Modes
+            href: session_modes.md
+        -   name: Serialization
+            href: serialization.md
+        -   name: Confirmed Inputs and Replays
+            href: confirmed_inputs.md
+        -   name: Connection Events and Network Stats
+            href: connection_events.md
+        -   name: State Management
+            href: state_management.md
+        -   name: Custom Transport
+            href: custom_transport.md
+        -   name: Logging and Diagnostics
+            href: logging.md
+
+-   name: Guides
+    items:
+        -   name: Engine Integration
+            href: engine_integration.md
+        -   name: Lobby and NAT Traversal
+            href: lobby.md
+        -   name: Testing Under Bad Network Conditions
+            href: network_testing.md
+

@@ -174,8 +174,8 @@ determinism.
 By default, a **sync-test session** checks each frame by replaying it after a one-frame rollback and comparing the
 resulting state checksum with the original. A mismatch is logged and, by default, throws an exception. When state
 logging is enabled (the default), Backdash logs both state representations at error level. `UseJsonStateParser()` formats
-an object returned by `INetcodeSessionHandler.CreateState` as JSON; if that method returns `null`, the parser falls back
-to a hexadecimal representation of the saved bytes. Use `.LogState(false)` to disable state logging.
+an object returned by `INetcodeSessionHandler.CreateState` as JSON; if that method returns `null`, the state string is
+empty. Use `.LogState(false)` to disable state logging.
 
 By running **sync-test** on developer systems continuously when writing game code, you can identify **desync** causing
 bugs immediately after they're introduced.
@@ -205,7 +205,7 @@ before passing them to the `DesyncHandler`.
 
 > [!NOTE]
 > `.UseJsonStateParser()` produces JSON when `INetcodeSessionHandler.CreateState` returns a JSON-serializable object.
-> If it returns `null`, the parser displays the saved bytes as hexadecimal instead.
+> If it returns `null`, the state string is empty; if JSON serialization fails, the object's `ToString()` is used.
 
 #### Implement a DesyncHandler
 
