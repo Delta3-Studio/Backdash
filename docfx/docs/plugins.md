@@ -5,7 +5,7 @@ when a remote endpoint is added or closed, and at the beginning of every frame. 
 (a transport, a platform SDK, a diagnostics tool) react to the session without wrapping your game loop.
 
 This page covers the generic [`INetcodePlugin`](xref:Backdash.Options.INetcodePlugin) API and then the
-[Backdash.Gns](https://github.com/nalchi-net/Backdash.Gns) integration, which uses a plugin together with a
+[Backdash.Gns](https://github.com/Delta3-Studio/Backdash.Gns) integration, which uses a plugin together with a
 [custom transport](custom_transport.md) to run Backdash over Steam networking.
 
 ## The `INetcodePlugin` interface
@@ -190,7 +190,7 @@ public sealed class CompositePlugin(params INetcodePlugin[] plugins) : INetcodeP
 
 ## Steam networking with Backdash.Gns
 
-[Backdash.Gns](https://github.com/nalchi-net/Backdash.Gns) is a community integration that runs Backdash over
+[Backdash.Gns](https://github.com/Delta3-Studio/Backdash.Gns) is a community integration that runs Backdash over
 [Steam Networking Messages](https://partner.steamgames.com/doc/api/ISteamNetworkingMessages) instead of raw UDP.
 It uses [GnsSharp](https://github.com/nalchi-net/GnsSharp), a C# binding for Valve's GameNetworkingSockets and the
 Steamworks SDK.
@@ -198,8 +198,8 @@ Steamworks SDK.
 With it:
 
 - Peers are addressed by **Steam identity** (for example a Steam ID) instead of an IP address and port.
-- Packets go through Steam's networking stack. The [sample](#the-sample) also sets up Steam's relay network
-  (`InitRelayNetworkAccess`), so players do not exchange IP addresses or open ports.
+- Packets go through Steam's networking stack and the Steam Datagram Relay network, so players do not exchange IP
+  addresses or open ports.
 - The rest of your code stays the same: same session handler, inputs, and game loop as in [Getting Started](getting_started.md).
 
 It has two parts:
@@ -212,34 +212,34 @@ It has two parts:
 > [!NOTE]
 > Backdash.Gns is maintained in its own repository and is published as a prerelease. Only the **Steamworks SDK**
 > backend is supported. The open-source standalone GameNetworkingSockets library is not supported yet
-> (see [Backdash.Gns#1](https://github.com/nalchi-net/Backdash.Gns/issues/1)).
+> (see [Backdash.Gns#1](https://github.com/Delta3-Studio/Backdash.Gns/issues/1)).
 > Each Backdash.Gns release is built against a specific Backdash version (see its `Directory.Build.props`). Check that
 > it works with the Backdash version you use.
 
 ### Installation
 
-Pick the package for your platform (each one depends on the matching `GnsSharp.Steamworks.*` package and on Backdash):
+Pick the package for your platform (each one depends on the matching `GnsSharp.Steamworks.*` package and on Backdash).
+Only 64-bit platforms are supported:
 
 ```sh
 dotnet add package Backdash.Gns.Steamworks.Win64 --prerelease    # Windows 64-bit
-dotnet add package Backdash.Gns.Steamworks.Win32 --prerelease    # Windows 32-bit
-dotnet add package Backdash.Gns.Steamworks.Posix64 --prerelease  # POSIX 64-bit
-dotnet add package Backdash.Gns.Steamworks.Posix32 --prerelease  # POSIX 32-bit
+dotnet add package Backdash.Gns.Steamworks.Posix64 --prerelease  # Linux/macOS 64-bit
 ```
 
-The packages target `net9.0`.
+The packages target `net10.0` and Backdash `0.8.11-preview` or later.
 
 ### Prerequisites
 
 Before you build the session, your game must:
 
 1. **Initialize the Steam API** with `SteamAPI.Init()` or `SteamAPI.InitEx(...)` from GnsSharp.
-   The Steamworks native library (`steam_api64.dll`, `libsteam_api.so`, ...) must be loadable, and Steam needs to
-   know your app id. The sample sets the `SteamAppId` and `SteamGameId` environment variables to `480`
-   (Valve's public *Spacewar* test app) before initializing, and loads the native library from its output folder.
+   The Steamworks native library (`steam_api64.dll`, `libsteam_api.so`, ...) must be next to your executable, and Steam
+   needs to know your app id. The sample sets the `SteamAppId` and `SteamGameId` environment variables to `480`
+   (Valve's public *Spacewar* test app) before initializing.
    This requires a running Steam client with a logged-in user.
 2. **Call `SteamAPI.RunCallbacks()` regularly** for as long as the session is running. The plugin accepts incoming
-   Steam message sessions from a Steam callback, and callbacks only run when you pump them.
+   Steam message sessions from a Steam callback, and callbacks only run when you pump them. The callback may run on
+   any thread: the plugin is thread-safe.
 
 If Steam is not initialized:
 
@@ -258,13 +258,11 @@ Call the `UseGameNetworkingSockets()` extension method (namespace `Backdash.Gns`
 ```csharp
 using Backdash;
 using Backdash.Gns;
-using GnsSharp;
 
 // Backdash.Gns uses the session port as the Steam Networking Messages channel
 const int channel = 1;
 
-SteamNetworkingIdentity peerIdentity = default;
-peerIdentity.ParseString("steamid:76561198951047696");
+var opponent = SteamEndPoint.Parse(channel, "steamid:76561198951047696");
 
 var session = RollbackNetcode
     .WithInputType<MyGameInput>()
@@ -272,7 +270,7 @@ var session = RollbackNetcode
     .WithPort(channel)
     .WithPlayers(
         NetcodePlayer.CreateLocal(),
-        NetcodePlayer.CreateRemote(new SteamEndPoint(peerIdentity, channel))
+        NetcodePlayer.CreateRemote(opponent)
     )
     .ForRemote()
     .Build();
@@ -281,11 +279,19 @@ var session = RollbackNetcode
 The rest is the same as with UDP: set the handler, call `Start()`, and run your game loop with `BeginFrame()`,
 `AddLocalInput()`, `SynchronizeInputs()`, and `AdvanceFrame()`.
 
+`UseGameNetworkingSockets` has two optional parameters:
+
+| Parameter | Default | Description |
+|---|---|---|
+| `autoAcceptSessions` | `true` | Accept the Steam message session requests from the session peers automatically (see [below](#what-usegamenetworkingsockets-configures)). Set it to `false` if your game accepts them itself. |
+| `pollInterval` | `1 ms` | Maximum time the receive loop waits between two Steam polls when there is no message (see [below](#what-usegamenetworkingsockets-configures)). |
+
 > [!WARNING]
 > Every peer must call `WithPort` with the **same non-zero value**. `SteamSocket` sends and receives on the channel
-> equal to the session's local port, not on `SteamEndPoint.Channel`. If you leave the port at `0`, Backdash picks a
-> free UDP port, which is a different number on each machine, and the peers never receive each other's packets.
-> Pass the same value to `SteamEndPoint` so the two stay consistent.
+> equal to the session's local port. If you leave the port at `0`, Backdash picks a free UDP port, which is a different
+> number on each machine, and the peers never receive each other's packets.
+> Pass the same value to `SteamEndPoint`: if an endpoint's `Channel` differs from the session port, the plugin logs an
+> error for it.
 
 Spectators work the same way: `NetcodePlayer.CreateSpectator(steamEndPoint)` on the host and
 `.ForSpectator(hostSteamEndPoint)` on the spectator.
@@ -296,78 +302,94 @@ Spectators work the same way: `NetcodePlayer.CreateSpectator(steamEndPoint)` on 
 
 | Member | Description |
 |---|---|
-| `SteamEndPoint(SteamNetworkingIdentity identity, int channel)` | Creates an endpoint for a Steam identity. |
-| `SteamEndPoint.Parse(int channel, string s)` | Parses an identity string such as `steamid:76561198951047696`. Throws `InvalidOperationException` if it is invalid. |
+| `SteamEndPoint(SteamNetworkingIdentity identity, int channel)` | Creates an endpoint for a Steam identity. The channel must be the session port. |
+| `SteamEndPoint.Parse(int channel, string s)` | Parses an identity string such as `steamid:76561198951047696`. Throws `FormatException` if it is invalid. |
 | `SteamEndPoint.TryParse(int channel, string? s, out SteamEndPoint? result)` | Same as `Parse`, without throwing. |
 | `Identity` / `Channel` | The wrapped identity and channel. |
-| `Serialize()` | Returns a `SocketAddress` whose bytes are the raw `SteamNetworkingIdentity`. This is how Backdash matches incoming packets to players. |
+| `Serialize()` | Returns a `SocketAddress` holding the `SteamNetworkingIdentity`. This is how Backdash matches incoming packets to players. |
+| `Equals` / `GetHashCode` | Two endpoints are equal when they have the same identity and channel. |
 
 Parsing uses `SteamNetworkingIdentity.ParseString`, so it accepts the identity string formats that Steam accepts.
-With Steamworks you normally use `steamid:<64-bit Steam ID>`.
-
-```csharp
-var opponent = SteamEndPoint.Parse(channel, "steamid:76561198951047696");
-var player = NetcodePlayer.CreateRemote(opponent);
-```
+With Steamworks you normally use `steamid:<64-bit Steam ID>`. Parsing needs the Steam API to be initialized.
 
 Backdash.Gns does not include matchmaking. Your game exchanges Steam IDs on its own (for example through a Steam
 lobby or the friends list) before it builds the session.
 
 `SteamNetworkingIdentityExtensions` provides `ToSocketAddress()` and `AsSteamNetworkingIdentity()` to convert between
-a `SteamNetworkingIdentity` and the `SocketAddress` that Backdash passes to the socket.
+a `SteamNetworkingIdentity` and the `SocketAddress` that Backdash passes to the socket. `ToSocketAddress()` zeroes the
+identity bytes that are not in use, so two equal identities always give byte-equal addresses (Backdash compares
+addresses byte by byte).
 
 ### What `UseGameNetworkingSockets()` configures
 
-[`UseGameNetworkingSockets()`](https://github.com/nalchi-net/Backdash.Gns/blob/main/Backdash.Gns/NetcodeSessionBuilderExtensions.cs)
+[`UseGameNetworkingSockets()`](https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/NetcodeSessionBuilderExtensions.cs)
 is a short wrapper around public builder APIs:
 
 ```csharp
 builder
-    .ConfigureServices(services => services.PeerSocketFactory = new SteamSocketFactory())
-    .ConfigureProtocol(protocol => protocol.ReceiveSocketAddressSize = Unsafe.SizeOf<SteamNetworkingIdentity>())
-    .UsePlugin<SteamSessionPlugin>();
+    .WithSocketFactory(new SteamSocketFactory(pollInterval))
+    .ConfigureProtocol(protocol =>
+        protocol.ReceiveSocketAddressSize = SteamNetworkingIdentityExtensions.SocketAddressSize)
+    .UsePlugin(new SteamSessionPlugin(autoAcceptSessions));
 ```
 
 1. **Socket factory**: replaces the UDP socket with `SteamSocket`
    (see [Custom Transport](custom_transport.md#real-world-example-steamsocket)).
    - Sends with `ISteamNetworkingMessages.SendMessageToUser` using `UnreliableNoNagle | AutoRestartBrokenSession`.
-   - Receives with `ReceiveMessagesOnChannel`.
-   - A non-`OK` `EResult` when sending becomes a `SteamEResultException`, which the session logs before it drops that
-     packet.
+   - Transient send failures (`NoConnection`, `LimitExceeded`, `ConnectFailed`, `Timeout`, ...) drop the packet,
+     like a lost UDP datagram, and are counted in `SteamSocket.DroppedSentMessages`. Other failures become a
+     `SteamEResultException`, which the session logs before it drops that packet.
+   - Receives with `ReceiveMessagesOnChannel`, without busy-waiting: the receive loop is woken up once per frame by
+     the session (`IPeerSocket.Update()`), and polls Steam on its own every `pollInterval`.
+   - Messages larger than the receive buffer are dropped and counted in `SteamSocket.DroppedReceivedMessages`, so a
+     bad packet never stops the receive loop.
 2. **Receive address size**: sets
    [`ProtocolOptions.ReceiveSocketAddressSize`](xref:Backdash.Options.ProtocolOptions.ReceiveSocketAddressSize) to the
    size of a `SteamNetworkingIdentity`, so received addresses have the same size as `SteamEndPoint.Serialize()`.
 3. **Plugin**: registers `SteamSessionPlugin`, which:
-   - in `OnEndpointAdded` / `OnEndpointClosed`, keeps a set of the peers' identities. It throws if the endpoint is not a
-     `SteamEndPoint`, so every remote player and spectator must use one.
-   - in `OnSessionStart`, registers a global `MessagesSessionRequest` callback that accepts a message session only from
-     those identities. Requests from anyone else are ignored.
-   - in `OnSessionClose` (and `Dispose`), removes the callback and calls `CloseSessionWithUser` for each peer.
+   - in `OnEndpointAdded` / `OnEndpointClosed`, keeps a reference count of the peers' identities. It throws if the
+     endpoint is not a `SteamEndPoint`, so every remote player and spectator must use one. It reads the channel from
+     the session port ([`INetcodeSessionInfo.LocalPort`](xref:Backdash.INetcodeSessionInfo.LocalPort)).
+   - in `OnSessionStart`, installs a global `MessagesSessionRequest` callback that accepts a message session only from
+     those identities. Requests from anyone else are ignored. Several Backdash.Gns sessions can run at the same time:
+     they share the callback.
+   - in `OnSessionClose`, removes the callback when the last session closes, but only if it is still the installed one.
+   - in `Dispose`, after the session stopped sending, calls `CloseChannelWithUser` for each peer. Only the session
+     channel is closed: the other channels your game uses with the same users (lobby, chat, ...) keep working.
 
 > [!WARNING]
-> `SteamSessionPlugin` refuses to start if a global `MessagesSessionRequest` callback is already registered, so it
-> does not overwrite one that is in use. That means you can run only one Backdash.Gns session at a time, and your own
-> code should not set that callback while a session is running. Since start errors are only logged, check the session
-> log if peers never connect.
+> If your game already installed its own global `MessagesSessionRequest` callback, `SteamSessionPlugin` leaves it
+> untouched and does not accept the requests itself (`SteamSessionPlugin.IsAcceptingSessions` is `false`). Your
+> callback must then accept the requests from the session peers. Sending a message to a peer also accepts its session,
+> so two players that connect to each other usually work anyway.
+>
+> Don't use the session channel for anything else while a session is running.
 >
 > Calling `UsePlugin` **after** `UseGameNetworkingSockets()` replaces `SteamSessionPlugin`. To add your own plugin, combine
-> it with `new SteamSessionPlugin()` in a [composite plugin](#combining-plugins).
+> it with `new SteamSessionPlugin()` in a [composite plugin](#combining-plugins):
+>
+> ```csharp
+> builder
+>     .UseGameNetworkingSockets()
+>     .UsePlugin(new CompositePlugin(new SteamSessionPlugin(), new ConnectionLogPlugin()));
+> ```
 
 ### The sample
 
-[Backdash.Gns.Sample](https://github.com/lucasteles/Backdash.Gns.Sample) is a two-player console game (move around a
-grid to reach a target) that uses Backdash.Gns. It is the Backdash console sample, ported to Steam. The parts that
-matter for Steam are:
+[`samples/ConsoleGame`](https://github.com/Delta3-Studio/Backdash.Gns/tree/main/samples) in the Backdash.Gns repository is
+a two-player console game (move around a grid to reach a target). It is the Backdash console sample, ported to Steam,
+and it references the local Backdash.Gns projects. The parts that matter for Steam are:
 
 **`Steam.cs`**: setup and endpoint parsing.
 
-- The constructor sets the `SteamAppId` and `SteamGameId` environment variables (`480`). It then loads
-  `SteamSdk/Lib/win64/steam_api64.dll` from the output folder with `NativeLibrary.Load`, and calls `SteamAPI.InitEx`.
-  The native libraries are in the project and copied to the output folder. The path is hard-coded for Windows 64-bit.
-- `Auth()` calls `ISteamNetworkingUtils.User.InitRelayNetworkAccess()`, then checks
+- The constructor sets the `SteamAppId` and `SteamGameId` environment variables (`480` by default) and calls
+  `SteamAPI.InitEx`. The build copies the Steamworks native library for the current OS next to the executable, where
+  GnsSharp loads it from.
+- `WaitRelayNetwork()` calls `ISteamNetworkingUtils.User.InitRelayNetworkAccess()`, then checks
   `ISteamNetworkingSockets.User.GetAuthenticationStatus` every 100 ms until it is `Current`. If the status is anything
   other than waiting, attempting, or retrying, it calls `InitRelayNetworkAccess()` again.
-- `ParseEndPoint` turns a string such as `steamid:7656...` into a `SteamEndPoint`.
+- `LocalIdentity` returns your own identity (`steamid:...`), to share with the other players.
+- `ParseEndPoint` turns `steamid:7656...` (or just the Steam ID number) into a `SteamEndPoint`.
 - `Dispose()` calls `SteamAPI.Shutdown()`.
 
 **`SteamCallbackRunner.cs`**: a `Task.Run` loop that calls `SteamAPI.RunCallbacks()` 120 times per second until the
@@ -376,18 +398,19 @@ cancellation token fires. This satisfies the [prerequisite](#prerequisites) abov
 **`Program.cs`**: the startup order.
 
 ```csharp
-using Steam steam = new(/* app id, channel, ... */);      // 1. init Steam
+using Steam steam = new(appId, channel);                   // 1. init Steam
 var callbackRunner = SteamCallbackRunner.Run(cts.Token);   // 2. start pumping callbacks
-await steam.Auth();                                        // 3. wait for Steam networking auth
+await Steam.WaitRelayNetwork(cts.Token);                   // 3. wait for the Steam relay network
 
 var session = RollbackNetcode                              // 4. build the session
     .WithInputType<GameInput>()
-    .WithPort(port)
+    .WithPlayerCount(2)
+    .WithPort(channel)                                     // same channel on every peer
     .WithInputDelayFrames(2)
     .WithLogLevel(LogLevel.Information)
     .WithPackageStats()
     .UseGameNetworkingSockets()
-    .WithFileLogWriter($"logs/log_game_player_{port}.log", append: false)
+    .WithFileLogWriter($"logs/log_player_{id}.log", append: false)
     .WithPlayers(players)                                  // NetcodePlayer with SteamEndPoint
     .ForRemote()
     .Build();
@@ -405,36 +428,25 @@ Nothing in the game code depends on Steam.
 
 #### Running it
 
-You need two machines, each running Steam and logged in with a **different** Steam account, and each player's
-Steam ID.
-
-The published version of the sample reads its setup from the command line:
-
-```
-<port> <player-count> play <player> <player> ...
-<port> <player-count> spectate <host>
-```
-
-Each `<player>` is `local`, a Steam identity such as `steamid:<id>` for a remote player, or `s:steamid:<id>` for a
-spectator. The player order must be the same on both machines. Player 1 is listed first on both:
+You need two machines, each running Steam and logged in with a **different** Steam account. The accounts do not need
+to be friends, and no Steam app is needed (the sample uses app `480`). From the Backdash.Gns repository root:
 
 ```sh
+# on each machine: print your Steam identity and share it
+dotnet run --project samples/ConsoleGame -- whoami
+
 # machine A (player 1)
-dotnet run -- 1 2 play local steamid:<steam id of B>
+dotnet run --project samples/ConsoleGame -- play local <steam id of B>
 
 # machine B (player 2)
-dotnet run -- 1 2 play steamid:<steam id of A> local
+dotnet run --project samples/ConsoleGame -- play <steam id of A> local
 ```
 
-The repository also has `start_2players_steamid.cmd`, which asks for the peer's Steam ID and your player index and
-then starts the game. That script passes port `0`. With current Backdash versions, use the same non-zero port on both
-machines instead (see the warning in [Configuring a session](#configuring-a-session)).
-
-> [!NOTE]
-> The sample references an earlier Backdash.Gns prerelease (`0.1.0-alpha.2`) and the Backdash API of that time. For
-> example, it calls `session.WaitToStop()`, which is
-> [`WaitUntilFinish()`](xref:Backdash.INetcodeSession.WaitUntilFinish*) in current Backdash. Check its source for the
-> exact arguments before you run it.
+The player order must be the same on both machines. A third account can watch the match: the host adds
+`s:<steam id of C>` to its players, and machine C runs `spectate <steam id of A>`. The `--channel` (default `1`) and
+`--app-id` (default `480`) options must match on every machine.
+See [samples/README.md](https://github.com/Delta3-Studio/Backdash.Gns/blob/main/samples/README.md) for the controls and
+troubleshooting.
 
 ## See also
 

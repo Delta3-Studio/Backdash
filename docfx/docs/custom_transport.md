@@ -74,7 +74,7 @@ The receive `SocketAddress` is created with your socket's
 | `Close()` | Yes | Stop the transport. Called when the session stops. |
 | `Dispose()` | Yes | Release resources. Called after `Close()`. |
 | `Update()` | Yes | Optional (empty default implementation). Called from `BeginFrame()` on the game loop thread, once per frame. Use it for transports that must be polled on the main thread. |
-| `ReceiveAsync(Memory<byte>, CancellationToken)` | No | Not called by the current session code. `UdpSocket` implements it; `SteamSocket` throws `NotImplementedException`. |
+| `ReceiveAsync(Memory<byte>, CancellationToken)` | No | Not called by the current session code. `UdpSocket` and `SteamSocket` implement it. |
 | `SendToAsync(ReadOnlyMemory<byte>, EndPoint, CancellationToken)` | No | Same as above. |
 
 ### Errors and cancellation
@@ -253,29 +253,33 @@ var session2 = RollbackNetcode
 
 ## Real-world example: `SteamSocket`
 
-[Backdash.Gns](https://github.com/nalchi-net/Backdash.Gns) replaces UDP with Steam Networking Messages. It is a good
+[Backdash.Gns](https://github.com/Delta3-Studio/Backdash.Gns) replaces UDP with Steam Networking Messages. It is a good
 reference for a transport that does not use IP addresses. Setup and usage are described in
 [Plugins](plugins.md#steam-networking-with-backdashgns). The main points of its transport:
 
-- **Endpoint**: [`SteamEndPoint`](https://github.com/nalchi-net/Backdash.Gns/blob/main/Backdash.Gns/SteamEndPoint.cs)
-  derives from `EndPoint`, returns `AddressFamily.Unspecified`, and its `Serialize()` copies the raw
-  `SteamNetworkingIdentity` bytes into a `SocketAddress`.
+- **Endpoint**: [`SteamEndPoint`](https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/SteamEndPoint.cs)
+  derives from `EndPoint`, returns `AddressFamily.Unspecified`, and its `Serialize()` copies the
+  `SteamNetworkingIdentity` bytes into a `SocketAddress`. The identity bytes that are not in use are zeroed, because
+  Backdash compares addresses byte by byte.
 - **Receive address size**: the extension method sets
-  [`ReceiveSocketAddressSize`](xref:Backdash.Options.ProtocolOptions.ReceiveSocketAddressSize) to
-  `Unsafe.SizeOf<SteamNetworkingIdentity>()`, so received addresses compare equal to serialized endpoints.
-- **Factory**: [`SteamSocketFactory`](https://github.com/nalchi-net/Backdash.Gns/blob/main/Backdash.Gns/SteamSocketFactory.cs)
+  [`ReceiveSocketAddressSize`](xref:Backdash.Options.ProtocolOptions.ReceiveSocketAddressSize) to the size of a
+  `SteamNetworkingIdentity`, so received addresses compare equal to serialized endpoints.
+- **Factory**: [`SteamSocketFactory`](https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/SteamSocketFactory.cs)
   ignores the options and creates a `SteamSocket` with the port as the Steam **channel**. It throws if the Steam API is
   not initialized.
-- **Send**: [`SteamSocket.SendToAsync`](https://github.com/nalchi-net/Backdash.Gns/blob/main/Backdash.Gns/SteamSocket.cs)
+- **Send**: [`SteamSocket.SendToAsync`](https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/SteamSocket.cs)
   reads the identity back from the `SocketAddress` bytes and calls `SendMessageToUser` with
-  `UnreliableNoNagle | AutoRestartBrokenSession`. It returns `buffer.Length`, or a faulted task with
-  `SteamEResultException` (that one message is logged and dropped).
-- **Receive**: Steam has no awaitable receive. `ReceiveFromAsync` polls `ReceiveMessagesOnChannel` for a few spin
-  iterations, then keeps polling on a thread-pool task with `Task.Yield()` until a message arrives or the token is
-  cancelled. It copies the payload into the buffer, writes the sender's identity into the `SocketAddress`, and releases
-  the Steam message.
-- **Unused members**: `ReceiveAsync` and `SendToAsync(EndPoint)` throw `NotImplementedException`. `Close()` and
-  `Dispose()` do nothing.
+  `UnreliableNoNagle | AutoRestartBrokenSession`. Transient failures (no connection yet, queue full, ...) return
+  `buffer.Length` and count the packet as dropped, like a lost UDP datagram, so they don't fill the log. Other failures
+  return a faulted task with `SteamEResultException` (that one message is logged and dropped).
+- **Receive**: Steam has no awaitable receive, so `ReceiveFromAsync` polls `ReceiveMessagesOnChannel`. It spins for a
+  few iterations, then waits on a `SemaphoreSlim` that is released by `Update()` (once per frame) or times out after a
+  short poll interval. This avoids busy-waiting on a thread-pool thread. Messages larger than the buffer are dropped
+  instead of throwing, because an exception would stop the receive loop (see [Errors and cancellation](#errors-and-cancellation)).
+  It copies the payload into the buffer, writes the sender's identity into the `SocketAddress`, and releases the Steam
+  message.
+- **Other members**: `ReceiveAsync` returns a `SteamEndPoint`, `SendToAsync(EndPoint)` accepts a `SteamEndPoint`.
+  After `Close()`, sends fail with `ObjectDisposedException`, which stops the send loop.
 - **Lifecycle**: work that does not belong in the socket (accepting and closing Steam message sessions per peer) is in
   `SteamSessionPlugin`, a [plugin](plugins.md) registered together with the factory.
 
