@@ -30,7 +30,8 @@ public sealed class ServicesConfig<TInput> where TInput : unmanaged
     public IStateStore? StateStore { get; set; }
 
     /// <summary>
-    ///     State store service for session.
+    ///     Factory used to create the session's network socket (<see cref="IPeerSocket" />).
+    ///     Defaults to a UDP socket factory.
     /// </summary>
     public IPeerSocketFactory? PeerSocketFactory { get; set; }
 

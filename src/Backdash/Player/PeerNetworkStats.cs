@@ -20,10 +20,10 @@ public sealed class PeerNetworkStats
     /// <summary>Current roundtrip ping time in milliseconds</summary>
     public double Ping { get; internal set; }
 
-    /// <summary>Remote frame advantage</summary>
+    /// <summary>Number of frames the local peer is behind this remote peer (local frame advantage)</summary>
     public FrameSpan LocalFramesBehind { get; internal set; }
 
-    /// <summary>Local frame advantage</summary>
+    /// <summary>Number of frames this remote peer reports being behind the local peer (remote frame advantage)</summary>
     public FrameSpan RemoteFramesBehind { get; internal set; }
 
     /// <summary>Number of pending queued inputs</summary>

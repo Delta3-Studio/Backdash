@@ -1,4 +1,4 @@
-﻿# SpaceWar – NetCode Sample with online Lobby
+# SpaceWar – NetCode Sample with online Lobby
 
 This shows a basic example of NAT traversal using [UDP hole punching](https://en.wikipedia.org/wiki/UDP_hole_punching)
 
@@ -47,10 +47,10 @@ git submodule update --recursive --remote
 > [!TIP]
 > 💡 You can also clone the [**LobbyServer Repository**](https://github.com/Delta3-Studio/LobbyServer) directly
 
-To start the server run:
+To start the server, from the `samples/LobbyServer` directory run:
 
 ```bash
-dotnet run .
+dotnet run --project src/LobbyServer
 ```
 
 - Default **HTTP**: `9999`
@@ -72,8 +72,9 @@ The default client configuration is defined in this [JSON file](appsettings.json
 ```json
 {
     "LobbyName": "spacewar",
+    "GameId": 0,
     "LocalPort": 9000,
-    "ServerUrl": "http://localhost:9999",
+    "ServerUrl": "https://lobby-server.fly.dev",
     "ServerUdpPort": 8888
 }
 ```
@@ -81,7 +82,7 @@ The default client configuration is defined in this [JSON file](appsettings.json
 You can override the default port via command args:
 
 ```sh
-dotnet run --project .\LobbyClient -LocalPort 9001
+dotnet run . -LocalPort 9001
 ```
 
 > [!TIP]
@@ -91,7 +92,7 @@ dotnet run --project .\LobbyClient -LocalPort 9001
 You can also override the server URL and UDP Port configs:
 
 ```bash
-dotnet run --project .\LobbyClient -ServerUrl "https://lobby-server.fly.dev" -ServerUdpPort 8888
+dotnet run . -ServerUrl "http://localhost:9999" -ServerUdpPort 8888
 ```
 
 Check the [scripts directory](https://github.com/Delta3-Studio/Backdash/tree/master/samples/SpaceWar.Lobby/scripts)

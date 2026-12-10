@@ -110,7 +110,7 @@ var session = RollbackNetcode
 ```
 
 - The file name supports two placeholders: `{{proc_id}}` (the process id) and `{{timestamp}}` (UTC time when the file
-  is opened, as `yyyyMMddhhmmss`).
+  is opened, as `yyyyMMddHHmmss`).
 - When no name is given, `{{proc_id}}_{{timestamp}}.log` is used, in the current directory.
 - Missing directories are created.
 - `append: false` overwrites an existing file.

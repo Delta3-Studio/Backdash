@@ -291,8 +291,8 @@ frame `0`, so your game must start from the same initial state.
 - **Inputs:** [`SynchronizeInputs`](xref:Backdash.INetcodeSession%601.SynchronizeInputs*) returns
   `ResultCode.NotSynchronized` before [`Start`](xref:Backdash.INetcodeSession.Start*) and while the replay is paused,
   and `ResultCode.InputDropped` after the last recorded frame.
-- **End of the replay:** [`OnReplayCompleted`](xref:Backdash.INetcodeSessionHandler.OnReplayCompleted*) is called when
-  the replay reaches the last recorded frame.
+- **End of the replay:** [`OnReplayCompleted`](xref:Backdash.INetcodeSessionHandler.OnReplayCompleted*) is called once when
+  the replay reaches the last recorded frame. If the replay is rewound and reaches the end again, it is called again.
 - **State:** supports [`LoadFrame`](xref:Backdash.INetcodeSession.LoadFrame*) and
   [`LoadSnapshot`](xref:Backdash.INetcodeSession.LoadSnapshot*).
 

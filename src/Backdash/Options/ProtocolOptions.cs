@@ -20,7 +20,7 @@ public sealed record ProtocolOptions
     /// <summary>
     ///     Number of bytes used on the <see cref="UdpSocket" /> message buffer.
     /// </summary>
-    /// <value>Defaults to (<see cref="NetcodeOptions.NumberOfPlayers" /> * <see cref="Max.CompressedBytes" /> * <c>2</c>)</value>
+    /// <value>Defaults to (<see cref="Max.NumberOfPlayers" /> * <see cref="Max.CompressedBytes" /> * <c>2</c>)</value>
     public int UdpPacketBufferSize { get; set; }
 
     /// <summary>
@@ -145,7 +145,7 @@ public sealed record ProtocolOptions
     public TimeSpan NetworkPackageStatsInterval { get; set; } = TimeSpan.FromMilliseconds(1000);
 
     /// <summary>
-    ///     When true, the session will use calculating packages stats.
+    ///     When true, the session will calculate network package statistics (packages and bytes sent/received).
     /// </summary>
     /// <seealso cref="NetworkPackageStatsInterval"/>
     /// <seealso cref="PeerNetworkStats.PackagesInfo"/>
@@ -174,7 +174,7 @@ public sealed record ProtocolOptions
 
     /// <summary>
     ///     Offset to be applied to frame on checksum consistency check.
-    ///     The frame sent is (<c>LastAckedFrame - ConsistencyCheckOffset</c>).
+    ///     The frame sent is (<c>LastAckedFrame - ConsistencyCheckDistance</c>).
     /// </summary>
     /// <value>Defaults to <c>8</c></value>
     /// <seealso cref="ConsistencyCheckTimeout" />

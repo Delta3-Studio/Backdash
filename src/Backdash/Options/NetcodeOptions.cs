@@ -28,11 +28,12 @@ public sealed record NetcodeOptions
     public int NumberOfPlayers { get; set; } = 2;
 
     /// <summary>
-    ///     Interval for time synchronization notifications.
+    ///     Minimum interval, in frames, between time synchronization notifications
+    ///     (<see cref="INetcodeSessionHandler.TimeSync"/>).
     /// </summary>
     /// <seealso cref="TimeSync" />
     /// <seealso cref="TimeSyncOptions" />
-    /// <value>Defaults to <c>240</c> milliseconds</value>
+    /// <value>Defaults to <c>240</c> frames</value>
     public int SynchronizationInterval { get; set; } = 240;
 
     /// <summary>
@@ -163,7 +164,10 @@ public sealed record NetcodeOptions
     /// <seealso cref="ProtocolOptions" />
     public ProtocolOptions Protocol { get; set; } = new();
 
-    /// <summary>Run jobs in a separated thread.</summary>
+    /// <summary>
+    ///     When true, the session background jobs (e.g. network receive/send loops) are started on the thread pool.
+    ///     When false, they start synchronously on the thread that calls <see cref="INetcodeSession.Start" />.
+    /// </summary>
     /// <value>Defaults to <c>true</c></value>
     public bool UseBackgroundThreads { get; set; } = true;
 

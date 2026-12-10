@@ -98,7 +98,7 @@ method can be set with `Configure` or `WithOptions`.
 | `StateSizeHint` | `512` bytes | `WithStateSizeHint` | Size hint for pre-allocating state serialization buffers. The builder method clamps the value to at least `8`. |
 | `StateSerializationEndianness` | `Endianness.LittleEndian` | `WithStateSerializationEndianness` | [`Endianness`](xref:Backdash.Network.Endianness) used for state serialization. When `null`, `Protocol.NetworkSerializationEndianness` is used. |
 | `FrameRate` | `60` | `WithFrameRate` | Target frame rate of the session, used to estimate frame advantage between peers. |
-| `SynchronizationInterval` | `240` | `WithSynchronizationInterval` | Minimum number of frames between [`TimeSync`](xref:Backdash.INetcodeSessionHandler.TimeSync*) notifications. |
+| `SynchronizationInterval` | `240` | `WithSynchronizationInterval` | Minimum number of frames between [`TimeSync`](xref:Backdash.INetcodeSessionHandler.TimeSync*) notifications. The builder method takes frames (`int` or `FrameSpan`) or a `TimeSpan`, converted with the `FrameRate` set at the time of the call. |
 | `DynamicFrameDelayEnabled` | `true` | — | Enables ping-based input delay for local players in remote sessions, added on top of `InputDelayFrames`. Forced to `false` on `Build` when `MaxDynamicFrameDelay` or `DynamicFrameDelayPing` is `0`. |
 | `DynamicFrameDelayPing` | `100` ms | `WithDynamicFrameDelayPing` | Amount of ping converted into one frame of dynamic input delay (the highest peer ping divided by this value, capped at `MaxDynamicFrameDelay`). |
 | `MaxDynamicFrameDelay` | `5` | `WithMaxDynamicFrameDelay` | Max dynamic input delay frames. |

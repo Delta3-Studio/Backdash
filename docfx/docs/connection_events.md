@@ -167,9 +167,8 @@ for (var i = 0; i < inputs.Length; i++)
 > the synchronized input, so all peers see the change on the same frame and stay deterministic. The peer event is
 > only a notification, and each peer receives it at a different time.
 
-> [!TIP]
-> Your handler can receive `Disconnected` more than once for the same player, and a late `ConnectionInterrupted` may
-> follow it during the graceful shutdown. Treat `Disconnected` as final and ignore later events for that player.
+> [!NOTE]
+> `Disconnected` is reported once per remote player, and no other event is reported for that player after it.
 
 ## Player connection status
 
@@ -224,8 +223,8 @@ Each [`NetcodePlayer`](xref:Backdash.NetcodePlayer) has a
 in one of two ways:
 
 - Call [`UpdateNetworkStats(player)`](xref:Backdash.INetcodeSession.UpdateNetworkStats*) whenever you want fresh
-  values. It returns `false` (and sets `Valid` to `false`) for local players, unknown players, and while the session is
-  still synchronizing.
+  values. It works for remote players and spectators. It returns `false` (and sets `Valid` to `false`) for local
+  players, unknown players, and while the session is still synchronizing.
 - Enable [`RemotePlayerStatsEnabled`](xref:Backdash.Options.ProtocolOptions.RemotePlayerStatsEnabled) with
   [`WithPlayerStats()`](xref:Backdash.NetcodeSessionBuilder%601.WithPlayerStats*). The session then updates the stats
   of every running remote peer on each frame.

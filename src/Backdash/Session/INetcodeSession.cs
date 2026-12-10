@@ -65,7 +65,7 @@ public interface INetcodeSessionInfo
     double MaxPing { get; }
 
     /// <summary>
-    ///     Returns the current TCP local port.
+    ///     Returns the local port the session socket is bound to.
     /// </summary>
     int LocalPort { get; }
 
@@ -184,9 +184,8 @@ public interface INetcodeSession : INetcodeSessionInfo, IDisposable, IAsyncDispo
     bool LoadFrame(int frame) => LoadFrame(new(frame));
 
     /// <summary>
-    ///     Load state snapshot />.
+    ///     Load a state <paramref name="snapshot" /> into the session.
     /// </summary>
-    /// <returns>true if succeeded.</returns>
     void LoadSnapshot(StateSnapshot snapshot);
 
     /// <summary>

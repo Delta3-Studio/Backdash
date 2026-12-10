@@ -34,8 +34,8 @@ public sealed record SyncTestOptions<TInput> where TInput : unmanaged
     public IStateDesyncHandler? DesyncHandler { get; set; }
 
     /// <summary>
-    ///     Sets desync handler for <see cref="SessionMode.SyncTest" /> sessions.
-    ///     Useful for showing smart state diff.
+    ///     Sets the parser used to convert states into strings in <see cref="SessionMode.SyncTest" /> sessions.
+    ///     The strings are logged and passed to the <see cref="DesyncHandler" /> when a desync is detected.
     /// </summary>
     public IStateStringParser? StateStringParser { get; set; }
 

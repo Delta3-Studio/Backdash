@@ -79,7 +79,8 @@ public interface INetcodeSessionHandler
     void EndRollback(Frame frame) { }
 
     /// <summary>
-    ///     Called when a replay session runs all inputs
+    ///     Called when a replay session runs all inputs.<br/>
+    ///     It is called again if the replay is rewound and reaches the end once more.
     /// </summary>
     /// <seealso cref="SessionMode.Replay" />
     /// <seealso cref="NetcodeSessionBuilder{TInput}.ForReplay" />

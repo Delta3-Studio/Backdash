@@ -386,15 +386,23 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
     /// <inheritdoc cref="NetcodeOptions.SynchronizationInterval" />
     /// <seealso cref="NetcodeOptions"/>
     /// <seealso cref="NetcodeOptions.SynchronizationInterval"/>
-    public NetcodeSessionBuilder<TInput> WithSynchronizationInterval(int milliseconds)
+    public NetcodeSessionBuilder<TInput> WithSynchronizationInterval(int frames)
     {
-        options.SynchronizationInterval = milliseconds;
+        options.SynchronizationInterval = frames;
         return this;
     }
 
     /// <inheritdoc cref="WithSynchronizationInterval(int)" />
+    public NetcodeSessionBuilder<TInput> WithSynchronizationInterval(FrameSpan interval) =>
+        WithSynchronizationInterval(interval.Frames);
+
+    /// <summary>
+    ///     Set <see cref="NetcodeOptions.SynchronizationInterval"/> from a duration,
+    ///     converted to frames using the <see cref="NetcodeOptions.FrameRate"/> configured when this method is called.
+    /// </summary>
+    /// <seealso cref="NetcodeOptions.SynchronizationInterval"/>
     public NetcodeSessionBuilder<TInput> WithSynchronizationInterval(TimeSpan interval) =>
-        WithSynchronizationInterval((int)interval.TotalMilliseconds);
+        WithSynchronizationInterval(FrameTime.FromDuration(interval, options.FrameRate));
 
     /// <summary>
     ///     Sets <see cref="NetcodeOptions.Logger" /> log level
@@ -544,7 +552,7 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
         WithLogWriter(new FileTextLogWriter(filename, append));
 
     /// <summary>
-    ///     Set the logger <see cref="ServicesConfig{TInput}.InputListener" />
+    ///     Set the <see cref="ServicesConfig{TInput}.InputListener" />
     /// </summary>
     /// <seealso cref="IInputListener{TInput}" />
     [MemberNotNull(nameof(sessionServices))]
@@ -555,7 +563,7 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
     }
 
     /// <summary>
-    ///     Set the logger <see cref="ServicesConfig{TInput}.InputListener" />
+    ///     Set the <see cref="ServicesConfig{TInput}.InputListener" />
     /// </summary>
     /// <seealso cref="IInputListener{TInput}" />
     [MemberNotNull(nameof(sessionServices))]
@@ -627,7 +635,6 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
     /// <summary>
     ///     Set the <see cref="ServicesConfig{TInput}.DeterministicRandom" />
     /// </summary>
-    /// <seealso cref="NetcodeOptions.Logger" />
     [MemberNotNull(nameof(sessionServices))]
     public NetcodeSessionBuilder<TInput> WithDeterministicRandom<T>() where T : IDeterministicRandom<TInput>, new() =>
         WithDeterministicRandom(new T());
@@ -816,7 +823,7 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
     /// <summary>
     ///     Configure replay session options.
     /// </summary>
-    /// <seealso cref="SessionReplayOptions{TInptut}" />
+    /// <seealso cref="SessionReplayOptions{TInput}" />
     [MemberNotNull(nameof(replayOptions))]
     public NetcodeSessionBuilder<TInput> ConfigureReplay(Action<SessionReplayOptions<TInput>>? config = null)
     {

@@ -38,24 +38,23 @@ For a remote session, the order is:
 2. **`Start()`**: `OnSessionStart` runs, then the background network tasks start.
 3. **Every `BeginFrame()`**: `OnFrameBegin` runs first, on the thread that calls `BeginFrame` (your game loop).
 4. **`Dispose()`**: `OnSessionClose` runs first, then `OnEndpointClosed` runs once for every remote player and
-   spectator.
+   spectator. After that, the session calls the plugin's `Dispose()`.
 
-A spectator session calls `OnEndpointAdded` for its host when it is built, and `OnSessionClose` then
-`OnEndpointClosed` for the host when it is disposed.
+A spectator session calls `OnEndpointAdded` for its host when it is built, and `OnSessionClose`,
+`OnEndpointClosed` for the host, and then `Dispose()` when it is disposed.
 
 `OnEndpointClosed` does **not** run as soon as a peer disconnects. It runs when the session closes, or when a new
 spectator takes the slot of a removed one. To react to disconnections as they happen, use
 [connection events](connection_events.md).
 
 > [!WARNING]
-> Exceptions thrown from `OnSessionStart`, `OnSessionClose`, `OnEndpointAdded`, and `OnEndpointClosed` are caught and
-> written to the session log at the `Error` level. They do not stop the session, so a failing plugin can go unnoticed
-> if logging is disabled (see [Logging](logging.md)).
-> Exceptions thrown from `OnFrameBegin` are **not** caught: they come out of `BeginFrame`.
+> Exceptions thrown from any plugin hook (including `OnFrameBegin` and `Dispose`) are caught and written to the
+> session log at the `Error` level. They do not stop the session, so a failing plugin can go unnoticed if logging is
+> disabled (see [Logging](logging.md)).
 
 > [!TIP]
-> Release your plugin's resources in `OnSessionClose`. The Steam plugin below does its cleanup there and makes its
-> `Dispose` safe to call more than once.
+> Release your plugin's resources in `OnSessionClose` or `Dispose`. Make `Dispose` safe to call more than once, as the
+> Steam plugin below does.
 
 ## Registering a plugin
 
@@ -88,7 +87,8 @@ also assign it inside [`ConfigureServices`](xref:Backdash.NetcodeSessionBuilder%
 
 > [!NOTE]
 > The builder keeps the plugin instance. If you call `Build()` more than once on the same builder, all the sessions
-> share that instance.
+> share that instance, and each session disposes it when it is disposed. Use a new builder (or a new plugin instance)
+> for each session if your plugin can't be reused after `Dispose`.
 
 ### Plugin data with `NetcodeOptions.Meta`
 
