@@ -1,0 +1,203 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Confirmed Inputs and Replays | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Confirmed Inputs and Replays | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/confirmed_inputs.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="confirmed-inputs-and-replays">Confirmed Inputs and Replays</h1>
+
+<p>A frame's inputs are <strong>confirmed</strong> once the session has the real input of every player for that frame, so a rollback
+can no longer change them. Saving the confirmed inputs of a session is enough to replay it later, because the game
+simulation is deterministic.</p>
+<h2 id="saving-the-input-history">Saving the input history</h2>
+<p>Enable the in-memory history with
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_SaveConfirmedInputHistory"><code>SaveConfirmedInputHistory</code></a> or the builder:</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithConfirmedInputHistory() // or .WithConfirmedInputHistory(initialCapacity: 18_000)
+    .ForRemote()
+    .Build();
+</code></pre>
+<p><code>ConfirmedInputHistoryCapacity</code> sets how many frames are pre-allocated (defaults to <code>3600</code>, one minute at 60 fps). The
+list still grows past it.</p>
+<div class="NOTE">
+<h5>Note</h5>
+<p>The input history is only supported by <strong>remote</strong> and <strong>local</strong> sessions.</p>
+</div>
+<p>Read the saved inputs with <a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_GetSavedInputs_"><code>GetSavedInputs()</code></a>. It returns <code>null</code> when the history is disabled:</p>
+<pre><code class="lang-csharp">if (session.GetSavedInputs() is { } savedInputs)
+{
+    Console.WriteLine($&quot;Confirmed frames: {savedInputs.Count}&quot;);
+
+    // all inputs serialized and compressed with Deflate
+    byte[] replayBytes = savedInputs.GetCompressedInputs();
+    File.WriteAllBytes(&quot;match.inputs&quot;, replayBytes);
+}
+</code></pre>
+<p>The history keeps every confirmed frame since the session started. Call <code>savedInputs.Clear()</code> to discard it when only
+recent inputs matter, so it does not grow for the whole session. A cleared history no longer starts at frame <code>0</code>, so
+it can only be replayed from a game state that matches the frame where it restarts.</p>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>The history is updated by the session during <code>BeginFrame</code>/<code>AdvanceFrame</code>. Read it from the game loop thread, or copy
+it first, as it is not thread-safe.</p>
+</div>
+<h2 id="replaying-a-session">Replaying a session</h2>
+<p>A replay session simulates the saved inputs, starting from frame <code>0</code>:</p>
+<pre><code class="lang-csharp">var replay = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPlayerCount(2) // same number of players of the recorded session
+    .ForReplay(options =&gt; options.WithInputsFile(&quot;match.inputs&quot;))
+    .Build();
+</code></pre>
+<p>Use the same input type, input serializer and endianness that recorded the inputs. The replay can be controlled with
+<code>session.ReplayController</code>, e.g. to pause or to play backwards. See <a href="session_modes.html">Session Modes</a> for the replay
+session and its controls.</p>
+<h2 id="custom-input-listener">Custom input listener</h2>
+<p>To handle confirmed inputs yourself (e.g. streaming them to a file or server), implement
+<a class="xref" href="../api/Backdash.Synchronizing.Input.Confirmed.IInputListener-1.html"><code>IInputListener&lt;TInput&gt;</code></a>
+and set it with <code>WithInputListener</code>:</p>
+<pre><code class="lang-csharp">using Backdash;
+using Backdash.Synchronizing.Input.Confirmed;
+
+public sealed class MyInputListener : IInputListener&lt;MyGameInput&gt;
+{
+    public void OnSessionStart(InputContext&lt;MyGameInput&gt; context) { /* ... */ }
+
+    public void OnConfirmed(in Frame frame, in ConfirmedInputs&lt;MyGameInput&gt; inputs)
+    {
+        // inputs.Inputs[..inputs.Count] holds one input per player
+    }
+
+    public void OnSessionClose() { /* ... */ }
+    public void Dispose() { /* ... */ }
+}
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithInputListener(new MyInputListener())
+    .ForRemote()
+    .Build();
+</code></pre>
+<p>The listener works together with the input history: both receive every confirmed frame. Be aware of how each session
+type calls it:</p>
+<ul>
+<li><strong>Remote:</strong> frames are sent in order, only once they are confirmed by all peers. A disconnected player's input is
+<code>default</code> from the frame of the disconnection on, the same value seen by the game simulation.</li>
+<li><strong>Local:</strong> every frame is sent on <code>AdvanceFrame</code>. After a <code>LoadFrame</code>, the frames from the loaded one onwards are
+simulated and sent again.</li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/confirmed_inputs.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

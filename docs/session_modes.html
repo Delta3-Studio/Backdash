@@ -1,0 +1,639 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Session Modes | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Session Modes | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/session_modes.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="session-modes">Session Modes</h1>
+
+<p>Every <a class="xref" href="../api/Backdash.INetcodeSession-1.html"><code>INetcodeSession&lt;TInput&gt;</code></a> runs in one
+<a class="xref" href="../api/Backdash.SessionMode.html"><code>SessionMode</code></a>. The mode decides which players the session accepts, where the inputs come
+from and which features are available. Your game loop and your
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html"><code>INetcodeSessionHandler</code></a> stay the same in every mode, so the same game code can
+run an online match, a local match, a spectator view, a sync test or a replay.</p>
+<table>
+<thead>
+<tr>
+<th>Mode</th>
+<th>Builder method</th>
+<th>Use it for</th>
+<th>Accepted players</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Remote</code></td>
+<td><code>ForRemote()</code></td>
+<td>Online peer-to-peer matches (the default)</td>
+<td>Local, Remote and Spectator</td>
+</tr>
+<tr>
+<td><code>Local</code></td>
+<td><code>ForLocal()</code></td>
+<td>Offline matches with the same game loop</td>
+<td>Local</td>
+</tr>
+<tr>
+<td><code>Spectator</code></td>
+<td><code>ForSpectator()</code></td>
+<td>Watching a match hosted by a remote peer</td>
+<td>None (players are created for you)</td>
+</tr>
+<tr>
+<td><code>SyncTest</code></td>
+<td><code>ForSyncTest()</code></td>
+<td>Finding desynchronization bugs during development</td>
+<td>Local</td>
+</tr>
+<tr>
+<td><code>Replay</code></td>
+<td><code>ForReplay()</code></td>
+<td>Playing back recorded confirmed inputs</td>
+<td>None (players are created for you)</td>
+</tr>
+</tbody>
+</table>
+<p>The mode is chosen on the
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html"><code>NetcodeSessionBuilder&lt;TInput&gt;</code></a> with one of the <code>For*</code> methods, or with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithMode_"><code>WithMode</code></a>. When no mode is set, the builder creates a <code>Remote</code>
+session.</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9001)
+    .WithPlayers(localPlayer, remotePlayer)
+    .ForRemote() // or ForLocal(), ForSpectator(..), ForSyncTest(..), ForReplay(..)
+    .Build();
+</code></pre>
+<div class="NOTE">
+<h5>Note</h5>
+<p>When a player can't be added to the session (for example a remote player in a <code>Local</code> session),
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_Build_"><code>Build</code></a> throws an <code>InvalidOperationException</code> with the
+<a class="xref" href="../api/Backdash.ResultCode.html"><code>ResultCode</code></a> of the failure.</p>
+</div>
+<h2 id="checking-the-mode-at-runtime">Checking the mode at runtime</h2>
+<p>The current mode is available in <a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_Mode"><code>Mode</code></a>.
+<a class="xref" href="../api/Backdash.INetcodeSession.html"><code>INetcodeSession</code></a> also has helper methods for it:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Returns <code>true</code> when the mode is</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_IsRemote_"><code>IsRemote()</code></a></td>
+<td><code>Remote</code></td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_IsLocal_"><code>IsLocal()</code></a></td>
+<td><code>Local</code></td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_IsSpectator_"><code>IsSpectator()</code></a></td>
+<td><code>Spectator</code></td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_IsSyncTest_"><code>IsSyncTest()</code></a></td>
+<td><code>SyncTest</code></td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_IsReplay_"><code>IsReplay()</code></a></td>
+<td><code>Replay</code></td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_IsOnline_"><code>IsOnline()</code></a></td>
+<td><code>Remote</code> or <code>Spectator</code></td>
+</tr>
+</tbody>
+</table>
+<p>They are useful to share one game loop between modes. For example, to skip local input when there is no local player
+and to enable debug keys only offline:</p>
+<pre><code class="lang-csharp">void Update()
+{
+    session.BeginFrame();
+
+    if (session.IsRemote() || session.IsLocal() || session.IsSyncTest())
+        session.AddLocalInput(localPlayer, ReadControllerInput());
+
+    if (session.SynchronizeInputs() is not ResultCode.Ok)
+        return;
+
+    AdvanceGameState(session.CurrentInputs);
+    session.AdvanceFrame();
+}
+</code></pre>
+<p>When <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_IsReplay_"><code>IsReplay()</code></a> returns <code>true</code>, the compiler also knows that
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_ReplayController"><code>ReplayController</code></a> is not <code>null</code>.</p>
+<h2 id="remote">Remote</h2>
+<p>The <code>Remote</code> mode is the normal online peer-to-peer session. Every peer runs the full game, sends its local inputs to
+the other peers, predicts the inputs that didn't arrive yet and rolls back when a prediction was wrong.</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9001)
+    .WithPlayers(
+        NetcodePlayer.CreateLocal(),
+        NetcodePlayer.CreateRemote(IPEndPoint.Parse(&quot;192.168.0.100:9001&quot;))
+    )
+    .ForRemote()
+    .Build();
+</code></pre>
+<ul>
+<li><strong>Players:</strong> local, remote and spectator players. The number of input players (local and remote) is limited by
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_NumberOfPlayers"><code>NumberOfPlayers</code></a>; the builder raises it when you pass more
+players than configured. A session supports up to 4 players and 32 spectators.</li>
+<li><strong>Network:</strong> binds a UDP socket on <a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_LocalPort"><code>LocalPort</code></a> (a free port is
+picked when it is <code>0</code>), synchronizes with every peer before
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnSessionStart_"><code>OnSessionStart</code></a> is called, and runs the
+<a href="state_management.html#network-consistency-checks">state consistency checks</a>.</li>
+<li><strong>Confirmed inputs:</strong> supports the input listener and the confirmed input history
+(<a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_GetSavedInputs_"><code>GetSavedInputs</code></a>). See <a href="confirmed_inputs.html">Confirmed Inputs</a>.</li>
+<li><strong>Spectators:</strong> can host spectators. See <a href="#hosting-spectators">Hosting spectators</a>.</li>
+<li><strong>State:</strong> <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadSnapshot_"><code>LoadSnapshot</code></a> throws an <code>InvalidOperationException</code>. See
+<a href="state_management.html">State Management</a>.</li>
+</ul>
+<h2 id="local">Local</h2>
+<p>The <code>Local</code> mode runs the same game loop without any networking: there are no predictions, no rollbacks and no
+sockets. Use it for offline matches (e.g. versus mode on the same machine, training mode) so you don't need a second
+code path for them.</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPlayerCount(2)
+    .ForLocal()
+    .Build();
+
+// the session created two local players
+var players = session.GetPlayers();
+</code></pre>
+<ul>
+<li><strong>Players:</strong> only local players. When you don't add any player, the builder adds one local player for each
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_NumberOfPlayers"><code>NumberOfPlayers</code></a>. Remote and spectator players are rejected
+with <a class="xref" href="../api/Backdash.ResultCode.html"><code>ResultCode.NotSupported</code></a>.</li>
+<li><strong>Confirmed inputs:</strong> every frame is confirmed on <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_AdvanceFrame_"><code>AdvanceFrame</code></a>, so
+the input listener and the confirmed input history are supported. See <a href="confirmed_inputs.html">Confirmed Inputs</a>.</li>
+<li><strong>State:</strong> the state is still saved every frame, so you can rewind with
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadFrame_"><code>LoadFrame</code></a> and use
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadSnapshot_"><code>LoadSnapshot</code></a>. Passing <code>Frame.Null</code> to <code>LoadFrame</code> resets the session
+to frame <code>0</code>. Increase <a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_SaveStateCount"><code>SaveStateCount</code></a> to rewind further. See
+<a href="state_management.html#loading-frames-and-snapshots">State Management</a>.</li>
+</ul>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithSaveStateCount(120) // keep 2 seconds of states at 60 fps
+    .ForLocal()
+    .Build();
+
+// ...
+
+// rewind 5 frames
+session.LoadFrame(session.CurrentFrame - 5);
+</code></pre>
+<h2 id="spectator">Spectator</h2>
+<p>A <code>Spectator</code> session connects to a peer of a running <code>Remote</code> session (the <strong>host</strong>) and receives the confirmed inputs
+of all players from it. The spectator simulates the game with those inputs, so it never predicts or rolls back and
+never sends inputs.</p>
+<h3 id="hosting-spectators">Hosting spectators</h3>
+<p>On the host side, add a spectator player with the spectator's address to the <code>Remote</code> session, like any other player,
+using <a class="xref" href="../api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_CreateSpectator_"><code>NetcodePlayer.CreateSpectator</code></a>:</p>
+<pre><code class="lang-csharp">// host session, on port 9001
+var hostSession = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9001)
+    .WithPlayers(
+        NetcodePlayer.CreateLocal(),
+        NetcodePlayer.CreateRemote(IPEndPoint.Parse(&quot;192.168.0.100:9001&quot;)),
+        NetcodePlayer.CreateSpectator(IPEndPoint.Parse(&quot;192.168.0.200:9100&quot;)) // spectator address
+    )
+    .ForRemote()
+    .Build();
+</code></pre>
+<p>Spectators don't count as input players: they are listed by
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_GetSpectators_"><code>GetSpectators</code></a> and
+<a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_NumberOfSpectators"><code>NumberOfSpectators</code></a>, not by <code>GetPlayers</code>.</p>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>Spectators can only be added before the session finishes synchronizing with its peers. After that,
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_AddPlayer_"><code>AddPlayer</code></a> returns
+<a class="xref" href="../api/Backdash.ResultCode.html"><code>ResultCode.AlreadySynchronized</code></a> for a spectator.</p>
+</div>
+<p>The host sends each spectator the inputs of every frame confirmed by all players. A spectator that falls behind more
+than <a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_InputQueueLength"><code>InputQueueLength</code></a> frames can't catch up anymore and is
+disconnected. A spectator connection that fails to synchronize, disconnects or fails a consistency check is removed
+from the host without affecting the match.</p>
+<h3 id="connecting-as-a-spectator">Connecting as a spectator</h3>
+<p>On the spectator side, build a session with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ForSpectator_"><code>ForSpectator</code></a> and the host address. The spectator port must
+be the one given to the host in <code>CreateSpectator</code>:</p>
+<pre><code class="lang-csharp">var spectatorSession = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9100)        // the port the host knows for this spectator
+    .WithPlayerCount(2)    // same number of players of the match
+    .ForSpectator(IPEndPoint.Parse(&quot;192.168.0.10:9001&quot;)) // host address
+    .Build();
+</code></pre>
+<p><code>ForSpectator</code> has overloads that take an <code>EndPoint</code>, an <code>IPAddress</code> and a port, only a port (host on localhost), or a
+callback to configure <a class="xref" href="../api/Backdash.Options.SpectatorOptions.html"><code>SpectatorOptions</code></a>:</p>
+<pre><code class="lang-csharp">var spectatorSession = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9100)
+    .ForSpectator(options =&gt;
+    {
+        options.HostAddress = IPAddress.Parse(&quot;192.168.0.10&quot;);
+        options.HostPort = 9001;
+    })
+    .Build();
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Description</th>
+<th>Default</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HostAddress</code></td>
+<td>Host IP address.</td>
+<td><code>IPAddress.Loopback</code></td>
+</tr>
+<tr>
+<td><code>HostPort</code></td>
+<td>Host port.</td>
+<td><code>9000</code></td>
+</tr>
+<tr>
+<td><code>HostEndPoint</code></td>
+<td>Host endpoint. When set, it is used instead of <code>HostAddress</code> and <code>HostPort</code>.</td>
+<td><code>null</code></td>
+</tr>
+</tbody>
+</table>
+<h3 id="spectator-behavior">Spectator behavior</h3>
+<ul>
+<li><strong>Players:</strong> the session creates the player list for you;
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_AddPlayer_"><code>AddPlayer</code></a> returns <code>ResultCode.NotSupported</code>. The players are of type
+<code>Remote</code>, so there is no local player to send input for. Calling
+<a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_AddLocalInput_"><code>AddLocalInput</code></a> does nothing.</li>
+<li><strong>Inputs:</strong> <a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_SynchronizeInputs_"><code>SynchronizeInputs</code></a> returns
+<code>ResultCode.NotSynchronized</code> until the spectator is synchronized with the host and <code>ResultCode.NotReady</code> when the
+inputs for the current frame didn't arrive yet. Only advance the game when it returns <code>ResultCode.Ok</code>.</li>
+<li><strong>Connection:</strong> <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnSessionStart_"><code>OnSessionStart</code></a> is called once the
+spectator is synchronized with the host. Peer events of the host connection are sent to
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnPeerEvent_"><code>OnPeerEvent</code></a>. The session closes when the synchronization
+fails, when a consistency check fails, or when no input arrives from the host for
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_DisconnectTimeout"><code>DisconnectTimeout</code></a>.</li>
+<li><strong>Not supported:</strong> the input listener, the confirmed input history, frame delay and
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadSnapshot_"><code>LoadSnapshot</code></a> (it throws an <code>InvalidOperationException</code>).</li>
+</ul>
+<h2 id="synctest">SyncTest</h2>
+<p>The <code>SyncTest</code> mode is a development tool. It runs locally and forces rollbacks every frame, comparing the checksum of
+each re-simulated frame with the original one. A mismatch means part of your simulation isn't deterministic or isn't
+saved and loaded correctly.</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .ForSyncTest(options =&gt; options
+        .CheckDistance(2)
+        .UseRandomInputProvider()
+    )
+    .Build();
+</code></pre>
+<ul>
+<li><strong>Players:</strong> local players. As in <code>Local</code> mode, one local player for each
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_NumberOfPlayers"><code>NumberOfPlayers</code></a> is added when you don't add any.</li>
+<li><strong>Options:</strong> <a class="xref" href="../api/Backdash.Options.SyncTestOptions-1.html"><code>SyncTestOptions&lt;TInput&gt;</code></a> configures the rollback
+distance, the desync handler, the state string parser and an optional input generator.
+<code>CheckDistanceFrames</code> must be lower than the number of saved states (see
+<a href="state_management.html#how-many-states-are-kept">State Management</a>), or the builder throws.</li>
+<li><strong>Not supported:</strong> the input listener and the confirmed input history.</li>
+</ul>
+<p>See <a href="troubleshooting.html#use-synctest-to-find-desynchronization">Use SyncTest to Find Desynchronization</a> for a complete
+guide, and <a href="state_management.html#viewing-the-state">State Management</a> for the <code>CreateState</code> callback used
+to print the states on a desync.</p>
+<h2 id="replay">Replay</h2>
+<p>The <code>Replay</code> mode plays back a list of confirmed inputs recorded from another session, for example with the confirmed
+input history. See <a href="confirmed_inputs.html">Confirmed Inputs and Replays</a> for how to record them.</p>
+<pre><code class="lang-csharp">var replay = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPlayerCount(2) // same number of players of the recorded session
+    .ForReplay(options =&gt; options.WithInputsFile(&quot;match.inputs&quot;))
+    .Build();
+</code></pre>
+<p><a class="xref" href="../api/Backdash.Options.SessionReplayOptions-1.html"><code>SessionReplayOptions&lt;TInput&gt;</code></a> sets where the inputs come from:</p>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Input source</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>WithInputsFile(string)</code></td>
+<td>A file with the compressed inputs, as written from <code>GetCompressedInputs()</code>.</td>
+</tr>
+<tr>
+<td><code>WithInputs(ReadOnlySpan&lt;byte&gt;)</code></td>
+<td>The compressed inputs bytes.</td>
+</tr>
+<tr>
+<td><code>WithInputs(IEnumerable&lt;ConfirmedInputs&lt;TInput&gt;&gt;)</code></td>
+<td>A sequence of confirmed inputs, e.g. the result of <a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_GetSavedInputs_"><code>GetSavedInputs</code></a>.</td>
+</tr>
+<tr>
+<td><code>WithInputProvider(..)</code> / <code>UseInputProvider&lt;T&gt;()</code></td>
+<td>A custom <a class="xref" href="../api/Backdash.Synchronizing.Input.Confirmed.IInputProvider-1.html"><code>IInputProvider&lt;TInput&gt;</code></a>.</td>
+</tr>
+</tbody>
+</table>
+<p>The replay must use the same input type, input serializer and endianness as the recorded session, and starts from
+frame <code>0</code>, so your game must start from the same initial state.</p>
+<ul>
+<li><strong>Players:</strong> the session creates the player list for you;
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_AddPlayer_"><code>AddPlayer</code></a> returns <code>ResultCode.NotSupported</code> and
+<a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_AddLocalInput_"><code>AddLocalInput</code></a> does nothing.</li>
+<li><strong>Inputs:</strong> <a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_SynchronizeInputs_"><code>SynchronizeInputs</code></a> returns
+<code>ResultCode.NotSynchronized</code> before <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_Start_"><code>Start</code></a> and while the replay is paused,
+and <code>ResultCode.InputDropped</code> after the last recorded frame.</li>
+<li><strong>End of the replay:</strong> <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnReplayCompleted_"><code>OnReplayCompleted</code></a> is called once when
+the replay reaches the last recorded frame. If the replay is rewound and reaches the end again, it is called again.</li>
+<li><strong>State:</strong> supports <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadFrame_"><code>LoadFrame</code></a> and
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadSnapshot_"><code>LoadSnapshot</code></a>.</li>
+</ul>
+<h3 id="controlling-the-replay">Controlling the replay</h3>
+<p>A replay session has a <a class="xref" href="../api/Backdash.Synchronizing.SessionReplayControl.html"><code>SessionReplayControl</code></a>, available in
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_ReplayController"><code>ReplayController</code></a>. It is <code>null</code> in every other mode.</p>
+<pre><code class="lang-csharp">if (session.IsReplay())
+{
+    var control = session.ReplayController;
+
+    if (keyboard.IsKeyPressed(Keys.Space))
+        control.TogglePause();
+    else if (keyboard.IsKeyPressed(Keys.Right))
+        control.Play();
+    else if (keyboard.IsKeyPressed(Keys.Left))
+        control.Play(isBackwards: true);
+}
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>IsPaused</code></td>
+<td><code>true</code> while the replay is paused. A paused replay doesn't advance frames.</td>
+</tr>
+<tr>
+<td><code>Pause()</code></td>
+<td>Pauses the replay.</td>
+</tr>
+<tr>
+<td><code>TogglePause()</code></td>
+<td>Pauses or resumes the replay.</td>
+</tr>
+<tr>
+<td><code>Play(bool isBackwards = false)</code></td>
+<td>Resumes the replay, forwards or backwards.</td>
+</tr>
+<tr>
+<td><code>IsBackward</code></td>
+<td><code>true</code> when the replay plays backwards. Can be set directly.</td>
+</tr>
+<tr>
+<td><code>ToggleBackwards()</code></td>
+<td>Switches between forwards and backwards.</td>
+</tr>
+<tr>
+<td><code>MaxBackwardFrames</code></td>
+<td>How many frames can be played backwards. Defaults to 300 frames (5 seconds at 60 fps).</td>
+</tr>
+<tr>
+<td><code>LastInputFrame</code></td>
+<td>The last recorded input frame.</td>
+</tr>
+</tbody>
+</table>
+<p>Playing backwards loads the states saved while playing forwards, so the replay keeps at least <code>MaxBackwardFrames</code>
+saved states. When there is no saved state for the previous frame, the replay is paused and set to play forwards
+again.</p>
+<p><code>MaxBackwardFrames</code> can only be set on creation. To change it, pass your own controller in the replay options:</p>
+<pre><code class="lang-csharp">using Backdash.Synchronizing;
+
+var replay = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPlayerCount(2)
+    .ForReplay(options =&gt;
+    {
+        options.WithInputsFile(&quot;match.inputs&quot;);
+        options.ReplayController = new SessionReplayControl
+        {
+            MaxBackwardFrames = FrameSpan.FromSeconds(10),
+        };
+    })
+    .Build();
+</code></pre>
+<h2 id="feature-support-by-mode">Feature support by mode</h2>
+<table>
+<thead>
+<tr>
+<th>Feature</th>
+<th style="text-align: center;">Remote</th>
+<th style="text-align: center;">Local</th>
+<th style="text-align: center;">Spectator</th>
+<th style="text-align: center;">SyncTest</th>
+<th style="text-align: center;">Replay</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Network connection</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Yes (host only)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+</tr>
+<tr>
+<td>Rollbacks</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Forced</td>
+<td style="text-align: center;">No</td>
+</tr>
+<tr>
+<td>Add local input</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Ignored</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Ignored</td>
+</tr>
+<tr>
+<td>Host spectators</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+</tr>
+<tr>
+<td>Input listener and confirmed input history</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadFrame_"><code>LoadFrame</code></a></td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Yes</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadSnapshot_"><code>LoadSnapshot</code></a></td>
+<td style="text-align: center;">Throws</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Throws</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">Yes</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_ReplayController"><code>ReplayController</code></a></td>
+<td style="text-align: center;"><code>null</code></td>
+<td style="text-align: center;"><code>null</code></td>
+<td style="text-align: center;"><code>null</code></td>
+<td style="text-align: center;"><code>null</code></td>
+<td style="text-align: center;">Yes</td>
+</tr>
+<tr>
+<td>Network stats (<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_UpdateNetworkStats_"><code>UpdateNetworkStats</code></a>)</td>
+<td style="text-align: center;">Yes</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">Yes (host)</td>
+<td style="text-align: center;">No</td>
+<td style="text-align: center;">No</td>
+</tr>
+</tbody>
+</table>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/session_modes.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

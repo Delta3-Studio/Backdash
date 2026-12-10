@@ -1,0 +1,585 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Plugins | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Plugins | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/plugins.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="plugins">Plugins</h1>
+
+<p>A plugin is an object that the session calls at fixed points in its lifetime: when it starts, when it closes,
+when a remote endpoint is added or closed, and at the beginning of every frame. Plugins let an integration
+(a transport, a platform SDK, a diagnostics tool) react to the session without wrapping your game loop.</p>
+<p>This page covers the generic <a class="xref" href="../api/Backdash.Options.INetcodePlugin.html"><code>INetcodePlugin</code></a> API and then the
+<a href="https://github.com/Delta3-Studio/Backdash.Gns">Backdash.Gns</a> integration, which uses a plugin together with a
+<a href="custom_transport.html">custom transport</a> to run Backdash over Steam networking.</p>
+<h2 id="the-inetcodeplugin-interface">The <code>INetcodePlugin</code> interface</h2>
+<p><a class="xref" href="../api/Backdash.Options.INetcodePlugin.html"><code>INetcodePlugin</code></a> lives in the <code>Backdash.Options</code> namespace and extends
+<code>IDisposable</code>:</p>
+<table>
+<thead>
+<tr>
+<th>Hook</th>
+<th>Called when</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.INetcodePlugin.html#Backdash_Options_INetcodePlugin_OnSessionStart_"><code>OnSessionStart</code></a></td>
+<td><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_Start_"><code>INetcodeSession.Start</code></a> is called, before the background network tasks start.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.INetcodePlugin.html#Backdash_Options_INetcodePlugin_OnSessionClose_"><code>OnSessionClose</code></a></td>
+<td>The session is disposed, before the endpoints are closed.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.INetcodePlugin.html#Backdash_Options_INetcodePlugin_OnEndpointAdded_"><code>OnEndpointAdded</code></a></td>
+<td>A remote player or spectator is added to the session, or a spectator session is created for its host.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.INetcodePlugin.html#Backdash_Options_INetcodePlugin_OnEndpointClosed_"><code>OnEndpointClosed</code></a></td>
+<td>A remote endpoint is shut down.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.INetcodePlugin.html#Backdash_Options_INetcodePlugin_OnFrameBegin_"><code>OnFrameBegin</code></a></td>
+<td>At the start of every <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_BeginFrame_"><code>BeginFrame</code></a> call. Optional: it has an empty default implementation.</td>
+</tr>
+</tbody>
+</table>
+<p>Every hook receives the <a class="xref" href="../api/Backdash.INetcodeSession.html"><code>INetcodeSession</code></a>. The endpoint hooks also receive the
+<code>System.Net.EndPoint</code> of the peer and its <a class="xref" href="../api/Backdash.NetcodePlayer.html"><code>NetcodePlayer</code></a>.
+<code>OnFrameBegin</code> also receives <code>isSynchronizing</code>, which is <code>true</code> while the session is still synchronizing with its peers.</p>
+<h3 id="when-the-hooks-run">When the hooks run</h3>
+<p>Only network sessions call plugins: <a href="session_modes.html">remote and spectator sessions</a>. Local, sync-test, and replay
+sessions ignore the plugin.</p>
+<p>For a remote session, the order is:</p>
+<ol>
+<li><strong><code>Build()</code></strong>: the session is created, then every player passed to <code>WithPlayers</code> is added.
+<code>OnEndpointAdded</code> runs for each remote player and spectator <strong>before</strong> <code>OnSessionStart</code>.
+Players added later with <code>AddPlayer</code> also trigger <code>OnEndpointAdded</code>.</li>
+<li><strong><code>Start()</code></strong>: <code>OnSessionStart</code> runs, then the background network tasks start.</li>
+<li><strong>Every <code>BeginFrame()</code></strong>: <code>OnFrameBegin</code> runs first, on the thread that calls <code>BeginFrame</code> (your game loop).</li>
+<li><strong><code>Dispose()</code></strong>: <code>OnSessionClose</code> runs first, then <code>OnEndpointClosed</code> runs once for every remote player and
+spectator. After that, the session calls the plugin's <code>Dispose()</code>.</li>
+</ol>
+<p>A spectator session calls <code>OnEndpointAdded</code> for its host when it is built, and <code>OnSessionClose</code>,
+<code>OnEndpointClosed</code> for the host, and then <code>Dispose()</code> when it is disposed.</p>
+<p><code>OnEndpointClosed</code> does <strong>not</strong> run as soon as a peer disconnects. It runs when the session closes, or when a new
+spectator takes the slot of a removed one. To react to disconnections as they happen, use
+<a href="connection_events.html">connection events</a>.</p>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>Exceptions thrown from any plugin hook (including <code>OnFrameBegin</code> and <code>Dispose</code>) are caught and written to the
+session log at the <code>Error</code> level. They do not stop the session, so a failing plugin can go unnoticed if logging is
+disabled (see <a href="logging.html">Logging</a>).</p>
+</div>
+<div class="TIP">
+<h5>Tip</h5>
+<p>Release your plugin's resources in <code>OnSessionClose</code> or <code>Dispose</code>. Make <code>Dispose</code> safe to call more than once, as the
+Steam plugin below does.</p>
+</div>
+<h2 id="registering-a-plugin">Registering a plugin</h2>
+<p>Use <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_UsePlugin_"><code>UsePlugin</code></a> on the session builder. It has two overloads:
+one takes an instance and one creates the plugin with its parameterless constructor:</p>
+<pre><code class="lang-csharp">using System.Net;
+using Backdash;
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9000)
+    .WithPlayers(
+        NetcodePlayer.CreateLocal(),
+        NetcodePlayer.CreateRemote(IPAddress.Parse(&quot;10.0.0.2&quot;), 9000)
+    )
+    .UsePlugin&lt;ConnectionLogPlugin&gt;() // or .UsePlugin(new ConnectionLogPlugin())
+    .Build();
+</code></pre>
+<p>Both overloads set <a class="xref" href="../api/Backdash.Options.ServicesConfig-1.html#Backdash_Options_ServicesConfig_1_Plugin"><code>ServicesConfig&lt;TInput&gt;.Plugin</code></a>, so you can
+also assign it inside <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ConfigureServices_"><code>ConfigureServices</code></a>.</p>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>A session has <strong>one</strong> plugin slot. Each <code>UsePlugin</code> call replaces the previous plugin, including one registered by an
+extension method such as <code>UseGameNetworkingSockets()</code> (see <a href="#what-usegamenetworkingsockets-configures">below</a>).
+To use more than one plugin, combine them in a single plugin (see
+<a href="#combining-plugins">Combining plugins</a>).</p>
+</div>
+<div class="NOTE">
+<h5>Note</h5>
+<p>The builder keeps the plugin instance. If you call <code>Build()</code> more than once on the same builder, all the sessions
+share that instance, and each session disposes it when it is disposed. Use a new builder (or a new plugin instance)
+for each session if your plugin can't be reused after <code>Dispose</code>.</p>
+</div>
+<h3 id="plugin-data-with-netcodeoptionsmeta">Plugin data with <code>NetcodeOptions.Meta</code></h3>
+<p><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_Meta"><code>NetcodeOptions.Meta</code></a> is a <code>Dictionary&lt;string, object&gt;</code> for your own
+data. Backdash never reads it. Each <code>Build()</code> gets its own copy of the dictionary, together with the rest of the options.</p>
+<p>Plugin hooks do not receive the options. Pass the data to the plugin's constructor, or read <code>Meta</code> from a component
+that receives the options, such as a <a href="custom_transport.html">socket factory</a>, whose <code>Create</code> method gets the
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html"><code>NetcodeOptions</code></a>:</p>
+<pre><code class="lang-csharp">var builder = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .Configure(options =&gt; options.Meta[&quot;region&quot;] = &quot;eu-west&quot;);
+</code></pre>
+<h2 id="writing-a-plugin">Writing a plugin</h2>
+<p>This plugin tracks the endpoints and writes to the session log:</p>
+<pre><code class="lang-csharp">using System.Net;
+using Backdash;
+using Backdash.Options;
+
+public sealed class ConnectionLogPlugin : INetcodePlugin
+{
+    readonly HashSet&lt;EndPoint&gt; endpoints = [];
+
+    public void OnSessionStart(INetcodeSession session) =&gt;
+        session.WriteLog(LogLevel.Information, $&quot;[plugin] session started with {endpoints.Count} endpoint(s)&quot;);
+
+    public void OnSessionClose(INetcodeSession session) =&gt;
+        session.WriteLog(LogLevel.Information, $&quot;[plugin] session closed at frame {session.CurrentFrame}&quot;);
+
+    public void OnEndpointAdded(INetcodeSession session, EndPoint endpoint, NetcodePlayer player)
+    {
+        endpoints.Add(endpoint);
+        session.WriteLog(LogLevel.Information, $&quot;[plugin] added {player} at {endpoint}&quot;);
+    }
+
+    public void OnEndpointClosed(INetcodeSession session, EndPoint endpoint, NetcodePlayer player) =&gt;
+        endpoints.Remove(endpoint);
+
+    // optional: runs on the game loop thread, at the start of every BeginFrame()
+    public void OnFrameBegin(INetcodeSession session, bool isSynchronizing)
+    {
+    }
+
+    public void Dispose() =&gt; endpoints.Clear();
+}
+</code></pre>
+<p>The endpoint is the same object that was passed to <code>NetcodePlayer.CreateRemote</code> or <code>CreateSpectator</code>. A plugin for a
+custom transport can cast it to its own <code>EndPoint</code> type, as the Steam plugin does with <code>SteamEndPoint</code>.</p>
+<h3 id="combining-plugins">Combining plugins</h3>
+<p>Because there is only one plugin slot, use a small composite to run several plugins:</p>
+<pre><code class="lang-csharp">using System.Net;
+using Backdash;
+using Backdash.Options;
+
+public sealed class CompositePlugin(params INetcodePlugin[] plugins) : INetcodePlugin
+{
+    public void OnSessionStart(INetcodeSession session)
+    {
+        foreach (var plugin in plugins) plugin.OnSessionStart(session);
+    }
+
+    public void OnSessionClose(INetcodeSession session)
+    {
+        foreach (var plugin in plugins) plugin.OnSessionClose(session);
+    }
+
+    public void OnEndpointAdded(INetcodeSession session, EndPoint endpoint, NetcodePlayer player)
+    {
+        foreach (var plugin in plugins) plugin.OnEndpointAdded(session, endpoint, player);
+    }
+
+    public void OnEndpointClosed(INetcodeSession session, EndPoint endpoint, NetcodePlayer player)
+    {
+        foreach (var plugin in plugins) plugin.OnEndpointClosed(session, endpoint, player);
+    }
+
+    public void OnFrameBegin(INetcodeSession session, bool isSynchronizing)
+    {
+        foreach (var plugin in plugins) plugin.OnFrameBegin(session, isSynchronizing);
+    }
+
+    public void Dispose()
+    {
+        foreach (var plugin in plugins) plugin.Dispose();
+    }
+}
+</code></pre>
+<h2 id="steam-networking-with-backdashgns">Steam networking with Backdash.Gns</h2>
+<p><a href="https://github.com/Delta3-Studio/Backdash.Gns">Backdash.Gns</a> is a community integration that runs Backdash over
+<a href="https://partner.steamgames.com/doc/api/ISteamNetworkingMessages">Steam Networking Messages</a> instead of raw UDP.
+It uses <a href="https://github.com/nalchi-net/GnsSharp">GnsSharp</a>, a C# binding for Valve's GameNetworkingSockets and the
+Steamworks SDK.</p>
+<p>With it:</p>
+<ul>
+<li>Peers are addressed by <strong>Steam identity</strong> (for example a Steam ID) instead of an IP address and port.</li>
+<li>Packets go through Steam's networking stack and the Steam Datagram Relay network, so players do not exchange IP
+addresses or open ports.</li>
+<li>The rest of your code stays the same: same session handler, inputs, and game loop as in <a href="getting_started.html">Getting Started</a>.</li>
+</ul>
+<p>It has two parts:</p>
+<ul>
+<li><code>SteamSocket</code> / <code>SteamSocketFactory</code>: a <a href="custom_transport.html">custom transport</a> that sends and receives Backdash
+packets with <code>ISteamNetworkingMessages</code>.</li>
+<li><code>SteamSessionPlugin</code>: an <a class="xref" href="../api/Backdash.Options.INetcodePlugin.html"><code>INetcodePlugin</code></a> that manages the Steam
+Networking Messages sessions with each peer.</li>
+</ul>
+<div class="NOTE">
+<h5>Note</h5>
+<p>Backdash.Gns is maintained in its own repository and is published as a prerelease. Only the <strong>Steamworks SDK</strong>
+backend is supported. The open-source standalone GameNetworkingSockets library is not supported yet
+(see <a href="https://github.com/Delta3-Studio/Backdash.Gns/issues/1">Backdash.Gns#1</a>).
+Each Backdash.Gns release is built against a specific Backdash version (see its <code>Directory.Build.props</code>). Check that
+it works with the Backdash version you use.</p>
+</div>
+<h3 id="installation">Installation</h3>
+<p>Pick the package for your platform (each one depends on the matching <code>GnsSharp.Steamworks.*</code> package and on Backdash).
+Only 64-bit platforms are supported:</p>
+<pre><code class="lang-sh">dotnet add package Backdash.Gns.Steamworks.Win64 --prerelease    # Windows 64-bit
+dotnet add package Backdash.Gns.Steamworks.Posix64 --prerelease  # Linux/macOS 64-bit
+</code></pre>
+<p>The packages target <code>net10.0</code> and Backdash <code>0.8.11-preview</code> or later.</p>
+<h3 id="prerequisites">Prerequisites</h3>
+<p>Before you build the session, your game must:</p>
+<ol>
+<li><strong>Initialize the Steam API</strong> with <code>SteamAPI.Init()</code> or <code>SteamAPI.InitEx(...)</code> from GnsSharp.
+The Steamworks native library (<code>steam_api64.dll</code>, <code>libsteam_api.so</code>, ...) must be next to your executable, and Steam
+needs to know your app id. The sample sets the <code>SteamAppId</code> and <code>SteamGameId</code> environment variables to <code>480</code>
+(Valve's public <em>Spacewar</em> test app) before initializing.
+This requires a running Steam client with a logged-in user.</li>
+<li><strong>Call <code>SteamAPI.RunCallbacks()</code> regularly</strong> for as long as the session is running. The plugin accepts incoming
+Steam message sessions from a Steam callback, and callbacks only run when you pump them. The callback may run on
+any thread: the plugin is thread-safe.</li>
+</ol>
+<p>If Steam is not initialized:</p>
+<ul>
+<li><code>Build()</code> throws <code>InvalidOperationException</code> (&quot;ISteamNetworkingMessages.User is null. Call SteamAPI.Init() or
+SteamAPI.InitEx() beforehand.&quot;), because the socket is created when the session is built.</li>
+<li><code>SteamSessionPlugin.OnSessionStart</code> fails with the same kind of error, which the session only logs (see
+<a href="#when-the-hooks-run">When the hooks run</a>).</li>
+</ul>
+<p>See the <a href="https://github.com/nalchi-net/GnsSharp">GnsSharp repository</a> for how to initialize it.</p>
+<h3 id="configuring-a-session">Configuring a session</h3>
+<p>Call the <code>UseGameNetworkingSockets()</code> extension method (namespace <code>Backdash.Gns</code>) on the builder, and use
+<code>SteamEndPoint</code> for remote players:</p>
+<pre><code class="lang-csharp">using Backdash;
+using Backdash.Gns;
+
+// Backdash.Gns uses the session port as the Steam Networking Messages channel
+const int channel = 1;
+
+var opponent = SteamEndPoint.Parse(channel, &quot;steamid:76561198951047696&quot;);
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .UseGameNetworkingSockets()
+    .WithPort(channel)
+    .WithPlayers(
+        NetcodePlayer.CreateLocal(),
+        NetcodePlayer.CreateRemote(opponent)
+    )
+    .ForRemote()
+    .Build();
+</code></pre>
+<p>The rest is the same as with UDP: set the handler, call <code>Start()</code>, and run your game loop with <code>BeginFrame()</code>,
+<code>AddLocalInput()</code>, <code>SynchronizeInputs()</code>, and <code>AdvanceFrame()</code>.</p>
+<p><code>UseGameNetworkingSockets</code> has two optional parameters:</p>
+<table>
+<thead>
+<tr>
+<th>Parameter</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>autoAcceptSessions</code></td>
+<td><code>true</code></td>
+<td>Accept the Steam message session requests from the session peers automatically (see <a href="#what-usegamenetworkingsockets-configures">below</a>). Set it to <code>false</code> if your game accepts them itself.</td>
+</tr>
+<tr>
+<td><code>pollInterval</code></td>
+<td><code>1 ms</code></td>
+<td>Maximum time the receive loop waits between two Steam polls when there is no message (see <a href="#what-usegamenetworkingsockets-configures">below</a>).</td>
+</tr>
+</tbody>
+</table>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>Every peer must call <code>WithPort</code> with the <strong>same non-zero value</strong>. <code>SteamSocket</code> sends and receives on the channel
+equal to the session's local port. If you leave the port at <code>0</code>, Backdash picks a free UDP port, which is a different
+number on each machine, and the peers never receive each other's packets.
+Pass the same value to <code>SteamEndPoint</code>: if an endpoint's <code>Channel</code> differs from the session port, the plugin logs an
+error for it.</p>
+</div>
+<p>Spectators work the same way: <code>NetcodePlayer.CreateSpectator(steamEndPoint)</code> on the host and
+<code>.ForSpectator(hostSteamEndPoint)</code> on the spectator.</p>
+<h3 id="addressing-players-with-steamendpoint">Addressing players with <code>SteamEndPoint</code></h3>
+<p><code>SteamEndPoint</code> is a <code>System.Net.EndPoint</code> that wraps a GnsSharp <code>SteamNetworkingIdentity</code> and a channel number:</p>
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SteamEndPoint(SteamNetworkingIdentity identity, int channel)</code></td>
+<td>Creates an endpoint for a Steam identity. The channel must be the session port.</td>
+</tr>
+<tr>
+<td><code>SteamEndPoint.Parse(int channel, string s)</code></td>
+<td>Parses an identity string such as <code>steamid:76561198951047696</code>. Throws <code>FormatException</code> if it is invalid.</td>
+</tr>
+<tr>
+<td><code>SteamEndPoint.TryParse(int channel, string? s, out SteamEndPoint? result)</code></td>
+<td>Same as <code>Parse</code>, without throwing.</td>
+</tr>
+<tr>
+<td><code>Identity</code> / <code>Channel</code></td>
+<td>The wrapped identity and channel.</td>
+</tr>
+<tr>
+<td><code>Serialize()</code></td>
+<td>Returns a <code>SocketAddress</code> holding the <code>SteamNetworkingIdentity</code>. This is how Backdash matches incoming packets to players.</td>
+</tr>
+<tr>
+<td><code>Equals</code> / <code>GetHashCode</code></td>
+<td>Two endpoints are equal when they have the same identity and channel.</td>
+</tr>
+</tbody>
+</table>
+<p>Parsing uses <code>SteamNetworkingIdentity.ParseString</code>, so it accepts the identity string formats that Steam accepts.
+With Steamworks you normally use <code>steamid:&lt;64-bit Steam ID&gt;</code>. Parsing needs the Steam API to be initialized.</p>
+<p>Backdash.Gns does not include matchmaking. Your game exchanges Steam IDs on its own (for example through a Steam
+lobby or the friends list) before it builds the session.</p>
+<p><code>SteamNetworkingIdentityExtensions</code> provides <code>ToSocketAddress()</code> and <code>AsSteamNetworkingIdentity()</code> to convert between
+a <code>SteamNetworkingIdentity</code> and the <code>SocketAddress</code> that Backdash passes to the socket. <code>ToSocketAddress()</code> zeroes the
+identity bytes that are not in use, so two equal identities always give byte-equal addresses (Backdash compares
+addresses byte by byte).</p>
+<h3 id="what-usegamenetworkingsockets-configures">What <code>UseGameNetworkingSockets()</code> configures</h3>
+<p><a href="https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/NetcodeSessionBuilderExtensions.cs"><code>UseGameNetworkingSockets()</code></a>
+is a short wrapper around public builder APIs:</p>
+<pre><code class="lang-csharp">builder
+    .WithSocketFactory(new SteamSocketFactory(pollInterval))
+    .ConfigureProtocol(protocol =&gt;
+        protocol.ReceiveSocketAddressSize = SteamNetworkingIdentityExtensions.SocketAddressSize)
+    .UsePlugin(new SteamSessionPlugin(autoAcceptSessions));
+</code></pre>
+<ol>
+<li><strong>Socket factory</strong>: replaces the UDP socket with <code>SteamSocket</code>
+(see <a href="custom_transport.html#real-world-example-steamsocket">Custom Transport</a>).
+<ul>
+<li>Sends with <code>ISteamNetworkingMessages.SendMessageToUser</code> using <code>UnreliableNoNagle | AutoRestartBrokenSession</code>.</li>
+<li>Transient send failures (<code>NoConnection</code>, <code>LimitExceeded</code>, <code>ConnectFailed</code>, <code>Timeout</code>, ...) drop the packet,
+like a lost UDP datagram, and are counted in <code>SteamSocket.DroppedSentMessages</code>. Other failures become a
+<code>SteamEResultException</code>, which the session logs before it drops that packet.</li>
+<li>Receives with <code>ReceiveMessagesOnChannel</code>, without busy-waiting: the receive loop is woken up once per frame by
+the session (<code>IPeerSocket.Update()</code>), and polls Steam on its own every <code>pollInterval</code>.</li>
+<li>Messages larger than the receive buffer are dropped and counted in <code>SteamSocket.DroppedReceivedMessages</code>, so a
+bad packet never stops the receive loop.</li>
+</ul>
+</li>
+<li><strong>Receive address size</strong>: sets
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_ReceiveSocketAddressSize"><code>ProtocolOptions.ReceiveSocketAddressSize</code></a> to the
+size of a <code>SteamNetworkingIdentity</code>, so received addresses have the same size as <code>SteamEndPoint.Serialize()</code>.</li>
+<li><strong>Plugin</strong>: registers <code>SteamSessionPlugin</code>, which:
+<ul>
+<li>in <code>OnEndpointAdded</code> / <code>OnEndpointClosed</code>, keeps a reference count of the peers' identities. It throws if the
+endpoint is not a <code>SteamEndPoint</code>, so every remote player and spectator must use one. It reads the channel from
+the session port (<a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_LocalPort"><code>INetcodeSessionInfo.LocalPort</code></a>).</li>
+<li>in <code>OnSessionStart</code>, installs a global <code>MessagesSessionRequest</code> callback that accepts a message session only from
+those identities. Requests from anyone else are ignored. Several Backdash.Gns sessions can run at the same time:
+they share the callback.</li>
+<li>in <code>OnSessionClose</code>, removes the callback when the last session closes, but only if it is still the installed one.</li>
+<li>in <code>Dispose</code>, after the session stopped sending, calls <code>CloseChannelWithUser</code> for each peer. Only the session
+channel is closed: the other channels your game uses with the same users (lobby, chat, ...) keep working.</li>
+</ul>
+</li>
+</ol>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>If your game already installed its own global <code>MessagesSessionRequest</code> callback, <code>SteamSessionPlugin</code> leaves it
+untouched and does not accept the requests itself (<code>SteamSessionPlugin.IsAcceptingSessions</code> is <code>false</code>). Your
+callback must then accept the requests from the session peers. Sending a message to a peer also accepts its session,
+so two players that connect to each other usually work anyway.</p>
+<p>Don't use the session channel for anything else while a session is running.</p>
+<p>Calling <code>UsePlugin</code> <strong>after</strong> <code>UseGameNetworkingSockets()</code> replaces <code>SteamSessionPlugin</code>. To add your own plugin, combine
+it with <code>new SteamSessionPlugin()</code> in a <a href="#combining-plugins">composite plugin</a>:</p>
+<pre><code class="lang-csharp">builder
+    .UseGameNetworkingSockets()
+    .UsePlugin(new CompositePlugin(new SteamSessionPlugin(), new ConnectionLogPlugin()));
+</code></pre>
+</div>
+<h3 id="the-sample">The sample</h3>
+<p><a href="https://github.com/Delta3-Studio/Backdash.Gns/tree/main/samples"><code>samples/ConsoleGame</code></a> in the Backdash.Gns repository is
+a two-player console game (move around a grid to reach a target). It is the Backdash console sample, ported to Steam,
+and it references the local Backdash.Gns projects. The parts that matter for Steam are:</p>
+<p><strong><code>Steam.cs</code></strong>: setup and endpoint parsing.</p>
+<ul>
+<li>The constructor sets the <code>SteamAppId</code> and <code>SteamGameId</code> environment variables (<code>480</code> by default) and calls
+<code>SteamAPI.InitEx</code>. The build copies the Steamworks native library for the current OS next to the executable, where
+GnsSharp loads it from.</li>
+<li><code>WaitRelayNetwork()</code> calls <code>ISteamNetworkingUtils.User.InitRelayNetworkAccess()</code>, then checks
+<code>ISteamNetworkingSockets.User.GetAuthenticationStatus</code> every 100 ms until it is <code>Current</code>. If the status is anything
+other than waiting, attempting, or retrying, it calls <code>InitRelayNetworkAccess()</code> again.</li>
+<li><code>LocalIdentity</code> returns your own identity (<code>steamid:...</code>), to share with the other players.</li>
+<li><code>ParseEndPoint</code> turns <code>steamid:7656...</code> (or just the Steam ID number) into a <code>SteamEndPoint</code>.</li>
+<li><code>Dispose()</code> calls <code>SteamAPI.Shutdown()</code>.</li>
+</ul>
+<p><strong><code>SteamCallbackRunner.cs</code></strong>: a <code>Task.Run</code> loop that calls <code>SteamAPI.RunCallbacks()</code> 120 times per second until the
+cancellation token fires. This satisfies the <a href="#prerequisites">prerequisite</a> above.</p>
+<p><strong><code>Program.cs</code></strong>: the startup order.</p>
+<pre><code class="lang-csharp">using Steam steam = new(appId, channel);                   // 1. init Steam
+var callbackRunner = SteamCallbackRunner.Run(cts.Token);   // 2. start pumping callbacks
+await Steam.WaitRelayNetwork(cts.Token);                   // 3. wait for the Steam relay network
+
+var session = RollbackNetcode                              // 4. build the session
+    .WithInputType&lt;GameInput&gt;()
+    .WithPlayerCount(2)
+    .WithPort(channel)                                     // same channel on every peer
+    .WithInputDelayFrames(2)
+    .WithLogLevel(LogLevel.Information)
+    .WithPackageStats()
+    .UseGameNetworkingSockets()
+    .WithFileLogWriter($&quot;logs/log_player_{id}.log&quot;, append: false)
+    .WithPlayers(players)                                  // NetcodePlayer with SteamEndPoint
+    .ForRemote()
+    .Build();
+
+Game game = new(session, cts);
+session.SetHandler(game);                                  // 5. handler, start, game loop
+session.Start(cts.Token);
+await game.Run(cts.Token);
+</code></pre>
+<p><code>Game.cs</code> and <code>GameLogic.cs</code> are the same as in a UDP game: an
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html"><code>INetcodeSessionHandler</code></a> that saves and loads state, handles peer events,
+and runs a 60 FPS loop with <code>BeginFrame</code> / <code>AddLocalInput</code> / <code>SynchronizeInputs</code> / <code>AdvanceFrame</code>.
+Nothing in the game code depends on Steam.</p>
+<h4 id="running-it">Running it</h4>
+<p>You need two machines, each running Steam and logged in with a <strong>different</strong> Steam account. The accounts do not need
+to be friends, and no Steam app is needed (the sample uses app <code>480</code>). From the Backdash.Gns repository root:</p>
+<pre><code class="lang-sh"># on each machine: print your Steam identity and share it
+dotnet run --project samples/ConsoleGame -- whoami
+
+# machine A (player 1)
+dotnet run --project samples/ConsoleGame -- play local &lt;steam id of B&gt;
+
+# machine B (player 2)
+dotnet run --project samples/ConsoleGame -- play &lt;steam id of A&gt; local
+</code></pre>
+<p>The player order must be the same on both machines. A third account can watch the match: the host adds
+<code>s:&lt;steam id of C&gt;</code> to its players, and machine C runs <code>spectate &lt;steam id of A&gt;</code>. The <code>--channel</code> (default <code>1</code>) and
+<code>--app-id</code> (default <code>480</code>) options must match on every machine.
+See <a href="https://github.com/Delta3-Studio/Backdash.Gns/blob/main/samples/README.md">samples/README.md</a> for the controls and
+troubleshooting.</p>
+<h2 id="see-also">See also</h2>
+<ul>
+<li><a href="custom_transport.html">Custom Transport</a>: how <code>IPeerSocket</code> and <code>IPeerSocketFactory</code> work.</li>
+<li><a href="configuration.html">Configuration</a>: builder options and <code>ServicesConfig</code>.</li>
+<li><a href="connection_events.html">Connection Events</a>: reacting to peers connecting and disconnecting.</li>
+<li><a href="logging.html">Logging</a>: seeing plugin errors.</li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/plugins.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

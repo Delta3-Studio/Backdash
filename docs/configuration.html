@@ -1,0 +1,889 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Session Configuration | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Session Configuration | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/configuration.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="session-configuration">Session Configuration</h1>
+
+<p>Every session is created by <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html"><code>NetcodeSessionBuilder&lt;TInput&gt;</code></a>, obtained
+from <a class="xref" href="../api/Backdash.RollbackNetcode.html"><code>RollbackNetcode.WithInputType</code></a>. The builder holds a
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html"><code>NetcodeOptions</code></a> instance (with nested
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html"><code>ProtocolOptions</code></a>,
+<a class="xref" href="../api/Backdash.Options.TimeSyncOptions.html"><code>TimeSyncOptions</code></a> and
+<a class="xref" href="../api/Backdash.Options.LoggerOptions.html"><code>LoggerOptions</code></a>), a
+<a class="xref" href="../api/Backdash.Options.ServicesConfig-1.html"><code>ServicesConfig&lt;TInput&gt;</code></a> with optional custom services, and the options of
+the selected <a href="session_modes.html">session mode</a>.</p>
+<p>This page lists every public option, its default value and the builder method that sets it.</p>
+<h2 id="ways-to-configure">Ways to configure</h2>
+<p>There are three equivalent ways to set the options. They can be combined: each call changes the options held by the
+builder, and the last write wins.</p>
+<p><strong>1. Pass an options instance</strong> with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithOptions_"><code>WithOptions</code></a>. This replaces the whole
+<code>NetcodeOptions</code> held by the builder, so call it before any other configuration method.</p>
+<pre><code class="lang-csharp">using Backdash;
+using Backdash.Options;
+
+NetcodeOptions options = new()
+{
+    LocalPort = 9001,
+    InputDelayFrames = 2,
+    Logger = new(LogLevel.Information),
+};
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithOptions(options)
+    .Build();
+</code></pre>
+<p><strong>2. Use a delegate</strong> with <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_Configure_"><code>Configure</code></a>, or with the
+section-specific <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ConfigureProtocol_"><code>ConfigureProtocol</code></a>,
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ConfigureTimeSync_"><code>ConfigureTimeSync</code></a> and
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ConfigureLogger_"><code>ConfigureLogger</code></a>:</p>
+<pre><code class="lang-csharp">using System;
+using Backdash;
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .Configure(options =&gt;
+    {
+        options.LocalPort = 9001;
+        options.PredictionFrames = 12;
+        options.Protocol.DisconnectTimeout = TimeSpan.FromSeconds(3);
+    })
+    .ConfigureTimeSync(timeSync =&gt; timeSync.RequireIdleInput = true)
+    .Build();
+</code></pre>
+<p><strong>3. Use the fluent API</strong>, a set of <code>With*</code> methods covering the most common options:</p>
+<pre><code class="lang-csharp">using Backdash;
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9001)
+    .WithInputDelayFrames(2)
+    .WithPredictionFrames(12)
+    .WithLogLevel(LogLevel.Information)
+    .ForRemote()
+    .Build();
+</code></pre>
+<div class="NOTE">
+<h5>Note</h5>
+<p><a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_Build_"><code>Build</code></a> works on a copy of the options, so the same builder can be
+used to build more than one session. Options are validated in <code>Build</code>: an invalid value throws an
+<code>ArgumentException</code> (usually <code>ArgumentOutOfRangeException</code>) or an <code>InvalidOperationException</code> at that point. A few
+builder methods (such as <code>WithPlayerCount</code>, <code>WithInputDelayFrames</code> and <code>WithFrameRate</code>) also reject invalid arguments
+immediately.</p>
+</div>
+<h2 id="netcode-options">Netcode options</h2>
+<p><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html"><code>NetcodeOptions</code></a> holds the general session settings. Options with no builder
+method can be set with <code>Configure</code> or <code>WithOptions</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Builder method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>LocalPort</code></td>
+<td><code>0</code> (a free port is picked on <code>Build</code>)</td>
+<td><code>WithPort</code></td>
+<td>Local UDP port. When <code>0</code>, a free port is chosen. Must be between <code>1</code> and <code>65535</code> after that.</td>
+</tr>
+<tr>
+<td><code>NumberOfPlayers</code></td>
+<td><code>2</code></td>
+<td><code>WithPlayerCount</code></td>
+<td>Number of players (spectators excluded). Must be between <code>1</code> and <code>4</code>. Raised automatically on <code>Build</code> if more players were added with <code>WithPlayers</code>. Local and sync-test sessions without explicit players create this many local players.</td>
+</tr>
+<tr>
+<td><code>InputDelayFrames</code></td>
+<td><code>2</code></td>
+<td><code>WithInputDelayFrames</code></td>
+<td>Number of frames to delay local input.</td>
+</tr>
+<tr>
+<td><code>PredictionFrames</code></td>
+<td><code>16</code></td>
+<td><code>WithPredictionFrames</code></td>
+<td>Max allowed prediction frames. When reached, adding local input fails with <a class="xref" href="../api/Backdash.ResultCode.html"><code>ResultCode.PredictionThreshold</code></a>.</td>
+</tr>
+<tr>
+<td><code>PredictionFramesOffset</code></td>
+<td><code>2</code></td>
+<td><code>WithPredictionFramesOffset</code></td>
+<td>Extra saved states kept in the state store, on top of <code>PredictionFrames</code>.</td>
+</tr>
+<tr>
+<td><code>SaveStateCount</code></td>
+<td><code>0</code> (uses <code>PredictionFrames + PredictionFramesOffset</code>)</td>
+<td><code>WithSaveStateCount</code></td>
+<td>Overrides the number of saved states in the state store. The effective value is the greater of this and <code>PredictionFrames + PredictionFramesOffset</code>.</td>
+</tr>
+<tr>
+<td><code>InputQueueLength</code></td>
+<td><code>128</code></td>
+<td><code>WithInputQueueLength</code></td>
+<td>Max length of the player input queues. See <a href="#validation-rules">validation</a>.</td>
+</tr>
+<tr>
+<td><code>SpectatorInputBufferLength</code></td>
+<td><code>0</code> (uses <code>InputQueueLength</code>)</td>
+<td>—</td>
+<td>Max length of the spectator input buffer.</td>
+</tr>
+<tr>
+<td><code>StateSizeHint</code></td>
+<td><code>512</code> bytes</td>
+<td><code>WithStateSizeHint</code></td>
+<td>Size hint for pre-allocating state serialization buffers. The builder method clamps the value to at least <code>8</code>.</td>
+</tr>
+<tr>
+<td><code>StateSerializationEndianness</code></td>
+<td><code>Endianness.LittleEndian</code></td>
+<td><code>WithStateSerializationEndianness</code></td>
+<td><a class="xref" href="../api/Backdash.Network.Endianness.html"><code>Endianness</code></a> used for state serialization. When <code>null</code>, <code>Protocol.NetworkSerializationEndianness</code> is used.</td>
+</tr>
+<tr>
+<td><code>FrameRate</code></td>
+<td><code>60</code></td>
+<td><code>WithFrameRate</code></td>
+<td>Target frame rate of the session, used to estimate frame advantage between peers.</td>
+</tr>
+<tr>
+<td><code>SynchronizationInterval</code></td>
+<td><code>240</code></td>
+<td><code>WithSynchronizationInterval</code></td>
+<td>Minimum number of frames between <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_TimeSync_"><code>TimeSync</code></a> notifications. The builder method takes frames (<code>int</code> or <code>FrameSpan</code>) or a <code>TimeSpan</code>, converted with the <code>FrameRate</code> set at the time of the call.</td>
+</tr>
+<tr>
+<td><code>DynamicFrameDelayEnabled</code></td>
+<td><code>true</code></td>
+<td>—</td>
+<td>Enables ping-based input delay for local players in remote sessions, added on top of <code>InputDelayFrames</code>. Forced to <code>false</code> on <code>Build</code> when <code>MaxDynamicFrameDelay</code> or <code>DynamicFrameDelayPing</code> is <code>0</code>.</td>
+</tr>
+<tr>
+<td><code>DynamicFrameDelayPing</code></td>
+<td><code>100</code> ms</td>
+<td><code>WithDynamicFrameDelayPing</code></td>
+<td>Amount of ping converted into one frame of dynamic input delay (the highest peer ping divided by this value, capped at <code>MaxDynamicFrameDelay</code>).</td>
+</tr>
+<tr>
+<td><code>MaxDynamicFrameDelay</code></td>
+<td><code>5</code></td>
+<td><code>WithMaxDynamicFrameDelay</code></td>
+<td>Max dynamic input delay frames.</td>
+</tr>
+<tr>
+<td><code>RollbackFramesSmoothFactor</code></td>
+<td><code>0.2</code></td>
+<td><code>WithRollbackCounterSmooth</code></td>
+<td>Smoothing factor of the <a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_RollbackFrames"><code>RollbackFrames</code></a> counter. Clamped to <code>[0, 1]</code> on <code>Build</code>.</td>
+</tr>
+<tr>
+<td><code>DeterministicRandomInitialSeed</code></td>
+<td><code>0</code></td>
+<td><code>WithInitialRandomSeed</code></td>
+<td>Initial seed of the deterministic random service. Only applied when the service's own initial seed is <code>0</code>.</td>
+</tr>
+<tr>
+<td><code>SaveConfirmedInputHistory</code></td>
+<td><code>false</code></td>
+<td><code>WithConfirmedInputHistory</code></td>
+<td>Keeps all confirmed inputs in memory (remote and local sessions). See <a href="confirmed_inputs.html">Confirmed Inputs</a>.</td>
+</tr>
+<tr>
+<td><code>ConfirmedInputHistoryCapacity</code></td>
+<td><code>3600</code> (one minute at 60 fps)</td>
+<td><code>WithConfirmedInputHistory(int)</code></td>
+<td>Initial capacity, in frames, of the confirmed input history. The <code>int</code> overload also enables the history.</td>
+</tr>
+<tr>
+<td><code>UseIPv6</code></td>
+<td><code>false</code></td>
+<td><code>WithIPv6</code></td>
+<td>Configures the UDP socket to use IPv6.</td>
+</tr>
+<tr>
+<td><code>UseBackgroundThreads</code></td>
+<td><code>true</code></td>
+<td><code>WithBackgroundThreads</code></td>
+<td>Starts the session background tasks (such as the UDP socket loop) on the thread pool.</td>
+</tr>
+<tr>
+<td><code>Meta</code></td>
+<td>empty dictionary</td>
+<td>—</td>
+<td>Custom metadata, useful for <a href="plugins.html">plugins</a>.</td>
+</tr>
+<tr>
+<td><code>Protocol</code></td>
+<td><code>new()</code></td>
+<td><code>ConfigureProtocol</code></td>
+<td><a href="#protocol-options">Protocol options</a>.</td>
+</tr>
+<tr>
+<td><code>TimeSync</code></td>
+<td><code>new()</code></td>
+<td><code>ConfigureTimeSync</code></td>
+<td><a href="#time-synchronization-options">Time synchronization options</a>.</td>
+</tr>
+<tr>
+<td><code>Logger</code></td>
+<td><code>new()</code></td>
+<td><code>ConfigureLogger</code>, <code>WithLogLevel</code></td>
+<td><a href="#logger-options">Logger options</a>.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="validation-rules">Validation rules</h3>
+<p>The following constraints are checked by <code>Build</code>:</p>
+<ul>
+<li><code>InputQueueLength</code> must be at least <code>PredictionFrames + InputDelayFrames + MaxDynamicFrameDelay + 1</code>, because the
+queue must hold every frame between the last confirmed frame and the current one, plus the input delay. With the
+defaults that is <code>16 + 2 + 5 + 1 = 24</code>. If you raise <code>PredictionFrames</code> or the delays, raise <code>InputQueueLength</code> too.</li>
+<li><code>PredictionFrames</code>, <code>InputQueueLength</code>, <code>StateSizeHint</code>, <code>FrameRate</code> and <code>SynchronizationInterval</code> must be positive.</li>
+<li><code>InputDelayFrames</code>, <code>PredictionFramesOffset</code>, <code>SaveStateCount</code>, <code>MaxDynamicFrameDelay</code>, <code>DynamicFrameDelayPing</code>,
+<code>ConfirmedInputHistoryCapacity</code> and <code>SpectatorInputBufferLength</code> must not be negative.</li>
+<li><code>DynamicFrameDelayPing</code> and <code>RollbackFramesSmoothFactor</code> must be finite numbers.</li>
+<li><code>Protocol</code>, <code>TimeSync</code> and <code>Logger</code> must not be <code>null</code>, and enum values must be defined.</li>
+</ul>
+<h2 id="protocol-options">Protocol options</h2>
+<p><a class="xref" href="../api/Backdash.Options.ProtocolOptions.html"><code>ProtocolOptions</code></a> (<code>NetcodeOptions.Protocol</code>) controls the network protocol.
+Use <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ConfigureProtocol_"><code>ConfigureProtocol</code></a> to set any of them.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Builder method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NetworkSerializationEndianness</code></td>
+<td><code>Endianness.BigEndian</code></td>
+<td><code>WithNetworkEndianness</code></td>
+<td><a class="xref" href="../api/Backdash.Network.Endianness.html"><code>Endianness</code></a> used for network messages. All peers must use the same value.</td>
+</tr>
+<tr>
+<td><code>UdpPacketBufferSize</code></td>
+<td><code>0</code> (computed as <code>4 * 512 * 2</code> = <code>4096</code> bytes)</td>
+<td>—</td>
+<td>Size of the UDP socket message buffer, in bytes. When <code>0</code>, it is computed from the max number of players and the max compressed input size.</td>
+</tr>
+<tr>
+<td><code>MaxPendingInputs</code></td>
+<td><code>64</code></td>
+<td>—</td>
+<td>Max pending inputs in the sending queue. When reached, <code>AddLocalInput</code> returns <a class="xref" href="../api/Backdash.ResultCode.html"><code>ResultCode.InputDropped</code></a>.</td>
+</tr>
+<tr>
+<td><code>MaxPackageQueue</code></td>
+<td><code>64</code></td>
+<td>—</td>
+<td>Max pending outgoing UDP messages. When reached, the oldest message is dropped.</td>
+</tr>
+<tr>
+<td><code>NumberOfSyncRoundTrips</code></td>
+<td><code>10</code></td>
+<td><code>WithSyncRoundTrips</code></td>
+<td>Synchronization round trips needed to consider two peers synchronized.</td>
+</tr>
+<tr>
+<td><code>MaxSyncRetries</code></td>
+<td><code>64</code></td>
+<td>—</td>
+<td>Total synchronization request retries. When reached, the session raises <a class="xref" href="../api/Backdash.PeerEvent.html"><code>PeerEvent.SynchronizationFailure</code></a>.</td>
+</tr>
+<tr>
+<td><code>SyncFirstRetryInterval</code></td>
+<td><code>500</code> ms</td>
+<td>—</td>
+<td>Wait time before the first synchronization retry.</td>
+</tr>
+<tr>
+<td><code>SyncRetryInterval</code></td>
+<td><code>1000</code> ms</td>
+<td>—</td>
+<td>Wait time between the following synchronization retries.</td>
+</tr>
+<tr>
+<td><code>MaxSequenceDistance</code></td>
+<td><code>32768</code></td>
+<td>—</td>
+<td>Distance used to detect out-of-order packets. Must be between <code>1</code> and <code>32768</code>.</td>
+</tr>
+<tr>
+<td><code>KeepAliveInterval</code></td>
+<td><code>200</code> ms</td>
+<td>—</td>
+<td>Sends a keep-alive packet when nothing was sent for this long.</td>
+</tr>
+<tr>
+<td><code>ResendInputInterval</code></td>
+<td><code>200</code> ms</td>
+<td>—</td>
+<td>Resends pending inputs when no input was sent for this long.</td>
+</tr>
+<tr>
+<td><code>QualityReportInterval</code></td>
+<td><code>1000</code> ms</td>
+<td><code>WithQualityReportInterval</code></td>
+<td>Interval between quality report packets (used to measure ping).</td>
+</tr>
+<tr>
+<td><code>DisconnectTimeoutEnabled</code></td>
+<td><code>true</code></td>
+<td><code>WithDisconnectTimeout(bool)</code></td>
+<td>Enables the disconnect timeout.</td>
+</tr>
+<tr>
+<td><code>DisconnectTimeout</code></td>
+<td><code>5000</code> ms</td>
+<td><code>WithDisconnectTimeout(TimeSpan, bool?)</code></td>
+<td>A peer that sends no packet for this long is disconnected (<a class="xref" href="../api/Backdash.PeerEvent.html"><code>PeerEvent.Disconnected</code></a>). <code>TimeSpan.Zero</code> disables the check.</td>
+</tr>
+<tr>
+<td><code>DisconnectNotifyStart</code></td>
+<td><code>750</code> ms</td>
+<td><code>WithDisconnectNotifyStart</code></td>
+<td>Silence time before <a class="xref" href="../api/Backdash.PeerEvent.html"><code>PeerEvent.ConnectionInterrupted</code></a> is raised.</td>
+</tr>
+<tr>
+<td><code>ShutdownTime</code></td>
+<td><code>100</code> ms</td>
+<td>—</td>
+<td>Time to wait before ending the session.</td>
+</tr>
+<tr>
+<td><code>ConsistencyCheckEnabled</code></td>
+<td><code>true</code></td>
+<td><code>WithConsistencyCheck</code></td>
+<td>Enables periodic state checksum comparison between peers.</td>
+</tr>
+<tr>
+<td><code>ConsistencyCheckInterval</code></td>
+<td><code>1</code> s</td>
+<td><code>WithConsistencyCheckInterval</code></td>
+<td>Interval between consistency checks. <code>TimeSpan.Zero</code> disables them.</td>
+</tr>
+<tr>
+<td><code>ConsistencyCheckDistance</code></td>
+<td><code>8</code></td>
+<td>—</td>
+<td>The checked frame is <code>LastAckedFrame - ConsistencyCheckDistance</code>.</td>
+</tr>
+<tr>
+<td><code>ConsistencyCheckStoreSize</code></td>
+<td><code>250</code></td>
+<td>—</td>
+<td>Number of frame checksums kept for consistency checks.</td>
+</tr>
+<tr>
+<td><code>ConsistencyCheckTimeout</code></td>
+<td><code>10</code> s</td>
+<td>—</td>
+<td>Max time without a successful consistency check before the peer is disconnected. <code>TimeSpan.Zero</code> disables it.</td>
+</tr>
+<tr>
+<td><code>NetworkPackageStatsEnabled</code></td>
+<td><code>false</code></td>
+<td><code>WithNetworkPackageStats</code>, <code>WithPackageStats</code></td>
+<td>Collects package traffic statistics (<a class="xref" href="../api/Backdash.PeerNetworkStats.html"><code>PeerNetworkStats.Send</code>/<code>Received</code></a>).</td>
+</tr>
+<tr>
+<td><code>NetworkPackageStatsInterval</code></td>
+<td><code>1000</code> ms</td>
+<td>—</td>
+<td>Interval to recalculate package statistics. <code>TimeSpan.Zero</code> disables them.</td>
+</tr>
+<tr>
+<td><code>RemotePlayerStatsEnabled</code></td>
+<td><code>false</code></td>
+<td><code>WithPlayerStats</code></td>
+<td>Updates <a class="xref" href="../api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_NetworkStats"><code>NetcodePlayer.NetworkStats</code></a> of remote players on every frame.</td>
+</tr>
+<tr>
+<td><code>NetworkLatency</code></td>
+<td><code>TimeSpan.Zero</code></td>
+<td><code>WithNetworkLatency</code></td>
+<td>Simulated random latency added to outgoing packets, shaped by <code>LatencyStrategy</code>. For testing only.</td>
+</tr>
+<tr>
+<td><code>NetworkFixedLatency</code></td>
+<td><code>TimeSpan.Zero</code></td>
+<td><code>WithNetworkFixedLatency</code>, <code>WithFixedNetworkLatency</code></td>
+<td>Simulated constant latency added to outgoing packets. For testing only.</td>
+</tr>
+<tr>
+<td><code>LatencyStrategy</code></td>
+<td><code>LatencyStrategy.Gaussian</code></td>
+<td><code>WithNetworkLatency(..., strategy)</code></td>
+<td><a class="xref" href="../api/Backdash.Network.LatencyStrategy.html"><code>LatencyStrategy</code></a> used to distribute <code>NetworkLatency</code>: <code>Constant</code>, <code>Gaussian</code> or <code>ContinuousUniform</code>. Ignored when both latencies are zero.</td>
+</tr>
+<tr>
+<td><code>ReceiveSocketAddressSize</code></td>
+<td><code>0</code></td>
+<td>—</td>
+<td>Custom receive socket address size, passed to the socket used by the session.</td>
+</tr>
+</tbody>
+</table>
+<p><code>Build</code> also checks that:</p>
+<ul>
+<li><code>UdpPacketBufferSize</code>, <code>MaxPendingInputs</code>, <code>MaxPackageQueue</code>, <code>NumberOfSyncRoundTrips</code>, <code>MaxSyncRetries</code>,
+<code>ConsistencyCheckStoreSize</code> and all retry/keep-alive/quality-report/resend intervals are positive.</li>
+<li>Latencies, timeouts, <code>ConsistencyCheckDistance</code> and <code>ReceiveSocketAddressSize</code> are not negative.</li>
+<li>When the disconnect timeout is enabled, <code>DisconnectNotifyStart</code> is not greater than <code>DisconnectTimeout</code>.</li>
+</ul>
+<div class="TIP">
+<h5>Tip</h5>
+<p>The latency options simulate a slow network on your own machine. See <a href="network_testing.html">Network Testing</a>.</p>
+</div>
+<h2 id="time-synchronization-options">Time synchronization options</h2>
+<p><a class="xref" href="../api/Backdash.Options.TimeSyncOptions.html"><code>TimeSyncOptions</code></a> (<code>NetcodeOptions.TimeSync</code>) tunes how the session decides
+how many frames a peer that is ahead should wait (reported in
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_TimeSync_"><code>INetcodeSessionHandler.TimeSync</code></a>). Use
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ConfigureTimeSync_"><code>ConfigureTimeSync</code></a> to set them.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Builder method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>FrameWindowSize</code></td>
+<td><code>40</code></td>
+<td>—</td>
+<td>Number of frames used for time synchronization.</td>
+</tr>
+<tr>
+<td><code>MinUniqueFrames</code></td>
+<td><code>10</code></td>
+<td>—</td>
+<td>Number of unique frames. Must not be greater than <code>FrameWindowSize</code>.</td>
+</tr>
+<tr>
+<td><code>MinFrameAdvantage</code></td>
+<td><code>3</code></td>
+<td>—</td>
+<td>Minimum frame advantage needed before a wait is recommended. Must not be greater than <code>MaxFrameAdvantage</code>.</td>
+</tr>
+<tr>
+<td><code>MaxFrameAdvantage</code></td>
+<td><code>9</code></td>
+<td>—</td>
+<td>Max recommended wait frames.</td>
+</tr>
+<tr>
+<td><code>RequireIdleInput</code></td>
+<td><code>false</code></td>
+<td>—</td>
+<td>Only recommends a wait when the local input has been idle, so the player doesn't miss moves made of input sequences (e.g. motion inputs).</td>
+</tr>
+</tbody>
+</table>
+<h2 id="logger-options">Logger options</h2>
+<p><a class="xref" href="../api/Backdash.Options.LoggerOptions.html"><code>LoggerOptions</code></a> (<code>NetcodeOptions.Logger</code>) controls what is logged and how each
+line is formatted. See <a href="logging.html">Logging and Diagnostics</a> for details and log writers.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Builder method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EnabledLevel</code></td>
+<td><code>LogLevel.Warning</code> (<code>LogLevel.Information</code> in a Debug build of Backdash)</td>
+<td><code>WithLogLevel</code></td>
+<td>Minimum <a class="xref" href="../api/Backdash.LogLevel.html"><code>LogLevel</code></a> written.</td>
+</tr>
+<tr>
+<td><code>AppendTimestamps</code></td>
+<td><code>true</code></td>
+<td>—</td>
+<td>Prepends the time elapsed since the session logger was created (on <code>Build</code>).</td>
+</tr>
+<tr>
+<td><code>TimestampFormat</code></td>
+<td><code>mm\:ss\.fff</code></td>
+<td>—</td>
+<td>Format of the timestamp.</td>
+</tr>
+<tr>
+<td><code>AppendLevel</code></td>
+<td><code>true</code></td>
+<td><code>WithLogLevel(level, appendLevel)</code></td>
+<td>Prepends a short level name (<code>trc</code>, <code>dbg</code>, <code>inf</code>, <code>warn</code>, <code>err</code>).</td>
+</tr>
+<tr>
+<td><code>AppendThreadId</code></td>
+<td><code>false</code></td>
+<td>—</td>
+<td>Prepends the managed thread id.</td>
+</tr>
+</tbody>
+</table>
+<p><a class="xref" href="../api/Backdash.Options.LoggerOptions.html#Backdash_Options_LoggerOptions_RawLogs_"><code>RawLogs()</code></a> turns off the timestamp, level and thread id prefixes.</p>
+<h2 id="services">Services</h2>
+<p><a class="xref" href="../api/Backdash.Options.ServicesConfig-1.html"><code>ServicesConfig&lt;TInput&gt;</code></a> replaces the default implementation of the
+session dependencies. Every property is optional; <code>null</code> means the default is used. Set them with the builder
+methods below, all at once with <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithServices_"><code>WithServices</code></a>, or with a
+delegate in <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ConfigureServices_"><code>ConfigureServices</code></a>.</p>
+<table>
+<thead>
+<tr>
+<th>Service</th>
+<th>Default</th>
+<th>Builder method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>SessionHandler</code></td>
+<td>A handler that only logs the callbacks</td>
+<td><code>WithHandler</code></td>
+<td>Your <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html"><code>INetcodeSessionHandler</code></a> with the game callbacks. It can also be set later with <code>session.SetHandler</code>.</td>
+</tr>
+<tr>
+<td><code>ChecksumProvider</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.State.Fletcher32ChecksumProvider.html"><code>Fletcher32ChecksumProvider</code></a></td>
+<td><code>WithChecksumProvider</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.State.IChecksumProvider.html"><code>IChecksumProvider</code></a> that computes the checksum of each saved state. An overload takes a <a class="xref" href="../api/Backdash.Synchronizing.State.ChecksumDelegate.html"><code>ChecksumDelegate</code></a>.</td>
+</tr>
+<tr>
+<td><code>StateStore</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.State.DefaultStateStore.html"><code>DefaultStateStore</code></a> (sized with <code>StateSizeHint</code>)</td>
+<td><code>WithStateStore</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.State.IStateStore.html"><code>IStateStore</code></a> that keeps the saved states used for rollback. See <a href="state_management.html">State Management</a>.</td>
+</tr>
+<tr>
+<td><code>DeterministicRandom</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.Random.XorShiftRandom-1.html"><code>XorShiftRandom&lt;TInput&gt;</code></a></td>
+<td><code>WithDeterministicRandom</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.Random.IDeterministicRandom-1.html"><code>IDeterministicRandom&lt;TInput&gt;</code></a> for in-game random values that stay in sync across peers.</td>
+</tr>
+<tr>
+<td><code>InputListener</code></td>
+<td>none</td>
+<td><code>WithInputListener</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.Input.Confirmed.IInputListener-1.html"><code>IInputListener&lt;TInput&gt;</code></a> notified of every confirmed input frame. See <a href="confirmed_inputs.html">Confirmed Inputs</a>.</td>
+</tr>
+<tr>
+<td><code>InputComparer</code></td>
+<td><code>EqualityComparer&lt;TInput&gt;.Default</code></td>
+<td><code>WithComparer</code></td>
+<td>Comparer for <code>TInput</code> values.</td>
+</tr>
+<tr>
+<td><code>LogWriter</code></td>
+<td><a class="xref" href="../api/Backdash.Core.ConsoleTextLogWriter.html"><code>ConsoleTextLogWriter</code></a></td>
+<td><code>WithLogWriter</code>, <code>WithFileLogWriter</code></td>
+<td><a class="xref" href="../api/Backdash.Core.ILogWriter.html"><code>ILogWriter</code></a> that receives the log lines. See <a href="logging.html">Logging and Diagnostics</a>.</td>
+</tr>
+<tr>
+<td><code>PeerSocketFactory</code></td>
+<td>UDP socket factory</td>
+<td><code>WithSocketFactory</code></td>
+<td><a class="xref" href="../api/Backdash.Network.Client.IPeerSocketFactory.html"><code>IPeerSocketFactory</code></a> that creates the session socket. See <a href="custom_transport.html">Custom Transport</a>.</td>
+</tr>
+<tr>
+<td><code>Plugin</code></td>
+<td>none</td>
+<td><code>UsePlugin</code></td>
+<td><a class="xref" href="../api/Backdash.Options.INetcodePlugin.html"><code>INetcodePlugin</code></a> hooked into the session lifetime. See <a href="plugins.html">Plugins</a>.</td>
+</tr>
+<tr>
+<td><code>Random</code></td>
+<td><code>Random.Shared</code></td>
+<td>—</td>
+<td>Non-deterministic <code>System.Random</code> used internally, for example for the synchronization handshake numbers and the simulated latency jitter. Not used by the game simulation.</td>
+</tr>
+</tbody>
+</table>
+<p>Most builder methods have a generic overload that creates the service with its parameterless constructor:</p>
+<pre><code class="lang-csharp">using Backdash;
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithHandler(new MySessionHandler())
+    .WithChecksumProvider&lt;MyChecksumProvider&gt;()
+    .WithInputListener(new MyInputListener())
+    .WithFileLogWriter(&quot;logs/session.log&quot;)
+    .Build();
+</code></pre>
+<h2 id="mode-specific-options">Mode-specific options</h2>
+<p>The session mode is selected with <code>ForRemote</code>, <code>ForLocal</code>, <code>ForSpectator</code>, <code>ForReplay</code>, <code>ForSyncTest</code> or
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithMode_"><code>WithMode</code></a>. The default mode is
+<a class="xref" href="../api/Backdash.SessionMode.html"><code>SessionMode.Remote</code></a>. Remote and local sessions have no extra options. The other modes are
+described in <a href="session_modes.html">Session Modes</a>; their options are listed here.</p>
+<h3 id="spectator">Spectator</h3>
+<p><a class="xref" href="../api/Backdash.Options.SpectatorOptions.html"><code>SpectatorOptions</code></a> is set with <code>ForSpectator(...)</code>,
+<code>ConfigureSpectator</code> or <code>WithSpectatorOptions</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Builder method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>HostAddress</code></td>
+<td><code>IPAddress.Loopback</code></td>
+<td><code>ForSpectator(IPAddress, int)</code></td>
+<td>IP address of the host to spectate.</td>
+</tr>
+<tr>
+<td><code>HostPort</code></td>
+<td><code>9000</code></td>
+<td><code>ForSpectator(int)</code>, <code>ForSpectator(IPAddress, int)</code></td>
+<td>Port of the host to spectate.</td>
+</tr>
+<tr>
+<td><code>HostEndPoint</code></td>
+<td><code>null</code> (uses <code>HostAddress</code> and <code>HostPort</code>)</td>
+<td><code>ForSpectator(EndPoint)</code></td>
+<td>Endpoint of the host. When set, it takes precedence over <code>HostAddress</code> and <code>HostPort</code>.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">using System.Net;
+using Backdash;
+
+var spectator = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9002)
+    .ForSpectator(IPEndPoint.Parse(&quot;192.168.0.100:9001&quot;))
+    .Build();
+</code></pre>
+<h3 id="sync-test">Sync test</h3>
+<p><a class="xref" href="../api/Backdash.Options.SyncTestOptions-1.html"><code>SyncTestOptions&lt;TInput&gt;</code></a> is set with <code>ForSyncTest(...)</code>,
+<code>ConfigureSyncTest</code> or <code>WithSyncTestOptions</code>. Its fluent methods are called on the options instance inside the
+delegate.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Fluent method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>CheckDistanceFrames</code></td>
+<td><code>1</code></td>
+<td><code>CheckDistance</code></td>
+<td>Number of frames rolled back and re-simulated on every check. Must be positive and less than <code>PredictionFrames + PredictionFramesOffset</code> (or <code>SaveStateCount</code>, if greater).</td>
+</tr>
+<tr>
+<td><code>ThrowOnDesync</code></td>
+<td><code>true</code></td>
+<td><code>ThrowError</code></td>
+<td>Throws a <code>NetcodeException</code> when a checksum mismatch is found.</td>
+</tr>
+<tr>
+<td><code>LogStateOnDesync</code></td>
+<td><code>true</code></td>
+<td><code>LogState</code></td>
+<td>Logs both versions of the mismatched state at <code>Error</code> level.</td>
+</tr>
+<tr>
+<td><code>StateStringParser</code></td>
+<td>Built-in plain text parser</td>
+<td><code>UseJsonStateParser</code>, <code>UseStateStringParser</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.State.IStateStringParser.html"><code>IStateStringParser</code></a> that turns a state into the text written to the log on desync.</td>
+</tr>
+<tr>
+<td><code>DesyncHandler</code></td>
+<td>none</td>
+<td><code>UseDesyncHandler</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.State.IStateDesyncHandler.html"><code>IStateDesyncHandler</code></a> called with both states on desync, e.g. to show a diff.</td>
+</tr>
+<tr>
+<td><code>InputProvider</code></td>
+<td>none</td>
+<td><code>UseRandomInputProvider</code>, <code>UseInputProvider</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.Input.IInputGenerator-1.html"><code>IInputGenerator&lt;TInput&gt;</code></a> that generates inputs for the test.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">var syncTest = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithHandler(new MySessionHandler())
+    .ForSyncTest(options =&gt; options
+        .CheckDistance(4)
+        .UseRandomInputProvider()
+        .UseJsonStateParser())
+    .Build();
+</code></pre>
+<div class="NOTE">
+<h5>Note</h5>
+<p>The <code>UseJsonStateParser()</code> overloads that take <code>JsonSerializerOptions</code> rely on reflection and are not trim/AOT safe.
+Use the <code>UseJsonStateParser(JsonTypeInfo)</code> overload in trimmed or Native AOT builds.</p>
+</div>
+<h3 id="replay">Replay</h3>
+<p><a class="xref" href="../api/Backdash.Options.SessionReplayOptions-1.html"><code>SessionReplayOptions&lt;TInput&gt;</code></a> is set with <code>ForReplay(...)</code>,
+<code>ConfigureReplay</code> or <code>WithReplayTestOptions</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Fluent method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>InputProvider</code></td>
+<td>none (nothing to replay)</td>
+<td><code>WithInputsFile</code>, <code>WithInputs</code>, <code>WithInputProvider</code>, <code>UseInputProvider</code></td>
+<td><a class="xref" href="../api/Backdash.Synchronizing.Input.Confirmed.IInputProvider-1.html"><code>IInputProvider&lt;TInput&gt;</code></a> with the confirmed inputs to replay. <code>WithInputs</code> accepts a sequence of <code>ConfirmedInputs&lt;TInput&gt;</code> or the bytes saved from the input history.</td>
+</tr>
+<tr>
+<td><code>ReplayController</code></td>
+<td>A new <a class="xref" href="../api/Backdash.Synchronizing.SessionReplayControl.html"><code>SessionReplayControl</code></a></td>
+<td>—</td>
+<td>Controller used to pause, resume or play the replay backwards. Exposed by the session as <code>ReplayController</code>.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">var replay = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPlayerCount(2)
+    .ForReplay(options =&gt; options.WithInputsFile(&quot;match.inputs&quot;))
+    .Build();
+</code></pre>
+<p>The replay must use the same input type, serializer, endianness and number of players as the recorded session.</p>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/configuration.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

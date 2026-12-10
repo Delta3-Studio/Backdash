@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Serialization | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Serialization | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/serialization.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="serialization">Serialization</h1>
+
+<p>Backdash serializes two different things:</p>
+<ul>
+<li><strong>Inputs</strong>, which are sent over the network every frame, so they must be small and decode to the same value on every
+peer.</li>
+<li><strong>Game state</strong>, which is saved locally for rollbacks and checksums (see <a href="state_management.html">State Management</a>).</li>
+</ul>
+<h2 id="input-type-encoding">Input Type Encoding</h2>
+<p>We recommend encoding digital game inputs as an
+<a href="https://learn.microsoft.com/en-us/dotnet/csharp/language-reference/builtin-types/enum"><code>enum</code></a> marked with
+<a href="https://learn.microsoft.com/en-us/dotnet/fundamentals/runtime-libraries/system-flagsattribute"><code>FlagsAttribute</code></a>.</p>
+<p><strong>Enum flags</strong> are easy to compose and can represent a large number of inputs in a very low byte count, which is
+important because the inputs are what is transmitted over the network to other players.</p>
+<p>For example, a game's digital buttons can be represented using only
+<a href="https://learn.microsoft.com/en-us/dotnet/api/system.int16">a <code>short</code> type</a> (<em>only 2 bytes</em>):</p>
+<pre><code class="lang-csharp">[Flags]
+public enum PadButtonInputs : short
+{
+    None = 0,
+    Select = 1 &lt;&lt; 0,
+    Up = 1 &lt;&lt; 1,
+    Down = 1 &lt;&lt; 2,
+    Left = 1 &lt;&lt; 3,
+    Right = 1 &lt;&lt; 4,
+    X = 1 &lt;&lt; 5,
+    Y = 1 &lt;&lt; 6,
+    A = 1 &lt;&lt; 7,
+    B = 1 &lt;&lt; 8,
+    LeftBumper = 1 &lt;&lt; 9,
+    RightBumper = 1 &lt;&lt; 10,
+    LeftTrigger = 1 &lt;&lt; 11,
+    RightTrigger = 1 &lt;&lt; 12,
+    LeftStickButton = 1 &lt;&lt; 13,
+    RightStickButton = 1 &lt;&lt; 14,
+}
+</code></pre>
+<p>The serialization of enums and primitive types is handled automatically
+by <a href="https://github.com/Delta3-Studio/Backdash">Backdash</a>. To use an integer type as the input:</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType(t =&gt; t.Integer&lt;uint&gt;())
+    .Build();
+</code></pre>
+<div class="CAUTION">
+<h5>Caution</h5>
+<p>Backdash can serialize unmanaged structs that contain no reference-type fields. This uses their in-memory
+representation, so the struct's fields do not receive per-field endianness conversion. For portable network input,
+provide an explicit serializer.</p>
+</div>
+<h3 id="custom-input-serializer">Custom Input Serializer</h3>
+<p>If you need a custom input layout or explicit endianness handling, implement
+an <a class="xref" href="../api/Backdash.Serialization.IBinarySerializer-1.html"><code>IBinarySerializer&lt;TInput&gt;</code></a> for your input type.</p>
+<p>Every peer must use a compatible input format and endianness so that the same input bytes decode to the same value.</p>
+<div class="TIP">
+<h5>Tip</h5>
+<p>Backdash provides <code>BinarySpanWriter</code> and <code>BinaryBufferReader</code> to help implement the serializer.</p>
+</div>
+<p><strong>Example:</strong></p>
+<p>Given an input type composed as:</p>
+<pre><code class="lang-csharp">[Flags]
+public enum PadButtons : short
+{
+    None = 0,
+    Select = 1 &lt;&lt; 0,
+    Up = 1 &lt;&lt; 1,
+    Down = 1 &lt;&lt; 2,
+    Left = 1 &lt;&lt; 3,
+    Right = 1 &lt;&lt; 4,
+    X = 1 &lt;&lt; 5,
+    Y = 1 &lt;&lt; 6,
+    A = 1 &lt;&lt; 7,
+    B = 1 &lt;&lt; 8,
+
+    LeftBumper = 1 &lt;&lt; 9,
+    RightBumper = 1 &lt;&lt; 10,
+    LeftStickButton = 1 &lt;&lt; 11,
+    RightStickButton = 1 &lt;&lt; 12,
+}
+
+public record struct Axis
+{
+    public sbyte X;
+    public sbyte Y;
+}
+
+public record struct MyPadInputs
+{
+    public PadButtons Buttons;
+    public byte LeftTrigger;
+    public byte RightTrigger;
+    public Axis LeftAxis;
+    public Axis RightAxis;
+}
+</code></pre>
+<p>You can implement the serializer as:</p>
+<pre><code class="lang-csharp">using Backdash.Network;
+using Backdash.Serialization;
+
+public sealed class MyPadInputsBinarySerializer(Endianness endianness) : IBinarySerializer&lt;MyPadInputs&gt;
+{
+    public Endianness Endianness { get; } = endianness;
+
+    public int Serialize(in MyPadInputs data, Span&lt;byte&gt; buffer)
+    {
+        var offset = 0;
+        BinarySpanWriter writer = new(buffer, ref offset, Endianness);
+        writer.Write((short)data.Buttons);
+        writer.Write(data.LeftTrigger);
+        writer.Write(data.RightTrigger);
+
+        writer.Write(data.LeftAxis.X);
+        writer.Write(data.LeftAxis.Y);
+
+        writer.Write(data.RightAxis.X);
+        writer.Write(data.RightAxis.Y);
+        return writer.WrittenCount;
+    }
+
+    public int Deserialize(ReadOnlySpan&lt;byte&gt; buffer, ref MyPadInputs result)
+    {
+        var offset = 0;
+        BinaryBufferReader reader = new(buffer, ref offset, Endianness);
+        result.Buttons = (PadButtons)reader.ReadInt16();
+        result.LeftTrigger = reader.ReadByte();
+        result.RightTrigger = reader.ReadByte();
+
+        result.LeftAxis.X = reader.ReadSByte();
+        result.LeftAxis.Y = reader.ReadSByte();
+
+        result.RightAxis.X = reader.ReadSByte();
+        result.RightAxis.Y = reader.ReadSByte();
+        return reader.ReadCount;
+    }
+}
+</code></pre>
+<p>To use your custom serializer:</p>
+<pre><code class="lang-csharp">var mySerializer = new MyPadInputsBinarySerializer(Endianness.BigEndian);
+
+var session = RollbackNetcode
+    .WithInputType(t =&gt; t.Custom(mySerializer))
+    .Build();
+</code></pre>
+<h2 id="game-state-serialization">Game State Serialization</h2>
+<p>The <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_SaveState_"><code>SaveState</code></a> and
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_LoadState_"><code>LoadState</code></a> callbacks receive a <code>BinaryBufferWriter</code> and a
+<code>BinaryBufferReader</code> (see <a href="getting_started.html#implementing-your-save-and-load-state-handlers">Getting Started</a>). They
+have overloads for primitives, enums, spans, arrays and lists, and <code>System.Numerics</code> types through
+<code>Backdash.Serialization.Numerics</code>.</p>
+<h3 id="composing-state-with-ibinaryserializable">Composing state with <code>IBinarySerializable</code></h3>
+<p>For larger states, implement <a class="xref" href="../api/Backdash.Serialization.IBinarySerializable.html"><code>IBinarySerializable</code></a> in each part of the
+state, so that every type writes and reads its own members:</p>
+<pre><code class="lang-csharp">using Backdash;
+using Backdash.Serialization;
+
+public struct Ship : IBinarySerializable
+{
+    public int X;
+    public int Y;
+    public int Health;
+
+    public readonly void Serialize(ref readonly BinaryBufferWriter writer)
+    {
+        writer.Write(X);
+        writer.Write(Y);
+        writer.Write(Health);
+    }
+
+    public void Deserialize(ref readonly BinaryBufferReader reader)
+    {
+        X = reader.ReadInt32();
+        Y = reader.ReadInt32();
+        Health = reader.ReadInt32();
+    }
+}
+
+public sealed class MyGameState : IBinarySerializable
+{
+    public int FrameCounter;
+    public readonly Ship[] Ships = new Ship[2];
+
+    public void Serialize(ref readonly BinaryBufferWriter writer)
+    {
+        writer.Write(FrameCounter);
+        writer.Write(Ships);
+    }
+
+    public void Deserialize(ref readonly BinaryBufferReader reader)
+    {
+        FrameCounter = reader.ReadInt32();
+        reader.Read(Ships);
+    }
+}
+
+public class MySessionHandler : INetcodeSessionHandler
+{
+    readonly MyGameState state = new();
+
+    public void SaveState(Frame frame, ref readonly BinaryBufferWriter writer) =&gt; writer.Write(state);
+    public void LoadState(Frame frame, ref readonly BinaryBufferReader reader) =&gt; reader.Read(state);
+
+    /* ... */
+}
+</code></pre>
+<div class="IMPORTANT">
+<h5>Important</h5>
+<p>Read the members in the <strong>same order</strong> they were written. Collections must be read into instances of the same size.</p>
+</div>
+<h2 id="custom-state-serializer">Custom State Serializer</h2>
+<p>If you don't want to write/read each member or need another serialization method for the state, you can access the
+underlying <code>IBufferWriter&lt;byte&gt;</code> for <em>save</em> and the raw <code>ReadOnlySpan&lt;byte&gt;</code> for <em>load</em>.</p>
+<p>Example for <a href="https://github.com/Cysharp/MemoryPack">MemoryPack</a>:</p>
+<pre><code class="lang-csharp">using System.Numerics;
+using Backdash;
+using Backdash.Serialization;
+using MemoryPack;
+
+[MemoryPackable]
+public partial class MyGameState
+{
+    public int Value1;
+    public Vector2 Value2;
+}
+
+public class MySessionHandler : INetcodeSessionHandler
+{
+    MyGameState currentGameState = new();
+
+    public void SaveState(Frame frame, ref readonly BinaryBufferWriter writer)
+    {
+        MemoryPackSerializer.Serialize(writer.Buffer, currentGameState);
+    }
+
+    public void LoadState(Frame frame, ref readonly BinaryBufferReader reader)
+    {
+        MemoryPackSerializer.Deserialize(reader.Buffer, ref currentGameState!);
+    }
+
+    /* ... */
+}
+</code></pre>
+<div class="NOTE">
+<h5>Note</h5>
+<p>The state serializer must be deterministic: the same state must produce the same bytes, because checksums are computed
+from the saved bytes.</p>
+</div>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/serialization.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

@@ -1,0 +1,656 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Engine Integration | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Engine Integration | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/engine_integration.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="engine-integration">Engine Integration</h1>
+
+<p>This page shows how to wire a Backdash session into a real game loop. It is based on the samples in the repository:</p>
+<ul>
+<li><a href="https://github.com/Delta3-Studio/Backdash/tree/master/samples/SpaceWar"><code>samples/SpaceWar</code></a>: a MonoGame game
+(<code>Game1.cs</code>) whose netcode logic lives in
+<a href="https://github.com/Delta3-Studio/Backdash/tree/master/samples/SpaceWar.Shared"><code>samples/SpaceWar.Shared</code></a>
+(<code>GameSession.cs</code>, <code>Logic/*</code>).</li>
+<li><a href="https://github.com/Delta3-Studio/Backdash/tree/master/samples/ConsoleGame"><code>samples/ConsoleGame</code></a>: a console game
+driven by a timer.</li>
+</ul>
+<p>It assumes you already know how to create a session, define an input type and implement
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html"><code>INetcodeSessionHandler</code></a>. If not, start with
+<a href="getting_started.html">Getting Started</a>.</p>
+<h2 id="the-frame-at-a-glance">The frame at a glance</h2>
+<p>A Backdash game advances its simulation in fixed steps. On every tick of your game loop:</p>
+<ol>
+<li>Call <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_BeginFrame_"><code>BeginFrame</code></a>. This must happen on <strong>every</strong> tick, even when the
+simulation will not advance (while connecting, while waiting for a time sync, etc.).</li>
+<li>Read the local controller and call <a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_AddLocalInput_"><code>AddLocalInput</code></a> for each
+local player.</li>
+<li>Call <a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_SynchronizeInputs_"><code>SynchronizeInputs</code></a> to get the inputs of all players
+for the current frame.</li>
+<li>Advance the game state by exactly one frame using the synchronized inputs
+(<a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_CurrentInputs"><code>CurrentInputs</code></a> or
+<a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_CurrentSynchronizedInputs"><code>CurrentSynchronizedInputs</code></a>).</li>
+<li>Call <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_AdvanceFrame_"><code>AdvanceFrame</code></a> on the session.</li>
+</ol>
+<p>If step 2 or 3 does not return <a class="xref" href="../api/Backdash.ResultCode.html"><code>ResultCode.Ok</code></a>, skip steps 4 and 5 for this tick.</p>
+<p>Rendering is separate: draw the current game state every frame, whether or not the simulation advanced.</p>
+<p>When a rollback is needed, Backdash calls your handler's
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_LoadState_"><code>LoadState</code></a> and then
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_AdvanceFrame_"><code>INetcodeSessionHandler.AdvanceFrame</code></a> once per frame to
+re-simulate. In that callback you repeat steps 3 to 5, <strong>without</strong> adding local input:</p>
+<pre><code class="lang-csharp">public void AdvanceFrame()
+{
+    session.SynchronizeInputs();
+    gameState.Update(session.CurrentInputs);
+    session.AdvanceFrame();
+}
+</code></pre>
+<h3 id="where-the-callbacks-run">Where the callbacks run</h3>
+<p>The handler callbacks are invoked from the session methods that your game loop calls, on the same thread. For a remote
+session, most of them come from <code>BeginFrame</code>: peer events
+(<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnPeerEvent_"><code>OnPeerEvent</code></a>),
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnSessionStart_"><code>OnSessionStart</code></a>,
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_TimeSync_"><code>TimeSync</code></a> and the rollback itself (<code>LoadState</code> followed by the
+re-simulated <code>AdvanceFrame</code> calls). <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_SaveState_"><code>SaveState</code></a> is called when you
+call the session <code>AdvanceFrame</code>, to save the state of the frame that just finished.</p>
+<p>This means you never need locks around your game state for the handler: when your <code>Update</code> calls <code>BeginFrame</code>, any
+rollback is completed before <code>BeginFrame</code> returns.</p>
+<h2 id="fixed-timestep">Fixed timestep</h2>
+<p>The simulation must advance by a fixed amount of time per frame. Do not pass a variable delta time into your game
+logic: every peer must compute exactly the same result for the same inputs. In SpaceWar,
+<code>GameState.Update(ReadOnlySpan&lt;SynchronizedInput&lt;PlayerInputs&gt;&gt; inputs)</code> receives only the inputs.</p>
+<p>Run your loop at the same rate as the session frame rate
+(<a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_TargetFrameRate"><code>TargetFrameRate</code></a>, set with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithFrameRate_"><code>WithFrameRate</code></a>, defaults to <code>60</code>):</p>
+<ul>
+<li><strong>MonoGame</strong>: SpaceWar relies on the MonoGame defaults (<code>IsFixedTimeStep = true</code> and a target of 60 updates per
+second), so <code>Game.Update</code> is the fixed tick.</li>
+<li><strong>Console</strong>: ConsoleGame uses a <code>PeriodicTimer</code> with a period of
+<a class="xref" href="../api/Backdash.FrameTime.html#Backdash_FrameTime_ToDuration_"><code>FrameTime.ToDuration(1, 60)</code></a> and calls <code>Update</code> on every tick.</li>
+<li><strong>Godot</strong>: use <code>_PhysicsProcess</code> with a fixed physics tick rate equal to the session frame rate. See
+<a href="#godot">Godot</a> below.</li>
+</ul>
+<h2 id="sharing-the-simulation-code">Sharing the simulation code</h2>
+<p>The main loop and the handler's <code>AdvanceFrame</code> must run <strong>the same</strong> simulation code, otherwise a re-simulated frame
+will not match the frame that was predicted. Put the step in one method and call it from both places.</p>
+<p>In SpaceWar, <code>GameSession</code> is both the object called by the game loop and the session handler. Both paths call
+<code>gameState.Update(session.CurrentSynchronizedInputs)</code> followed by <code>session.AdvanceFrame()</code>:</p>
+<pre><code class="lang-csharp">// main loop (simplified from SpaceWar.Shared/GameSession.cs)
+public void Update(TimeSpan deltaTime)
+{
+    session.BeginFrame();
+
+    // ... time sync handling, see below
+
+    var localInput = Inputs.ReadInputs(Keyboard.GetState());
+
+    if (nonGameState.LocalPlayer is { } localPlayer
+        &amp;&amp; session.AddLocalInput(localPlayer, localInput) is not ResultCode.Ok)
+        return;
+
+    if (session.SynchronizeInputs() is not ResultCode.Ok)
+        return;
+
+    gameState.Update(session.CurrentSynchronizedInputs);
+    session.AdvanceFrame();
+}
+
+// rollback (INetcodeSessionHandler.AdvanceFrame)
+public void AdvanceFrame()
+{
+    session.SynchronizeInputs();
+    gameState.Update(session.CurrentSynchronizedInputs);
+    session.AdvanceFrame();
+}
+</code></pre>
+<p>If you use the deterministic random generator (<a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_Random"><code>Random</code></a>) or
+<a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_SetRandomSeed_"><code>SetRandomSeed</code></a>, do it identically in both paths. ConsoleGame calls
+<code>session.SetRandomSeed(currentState.RandomSeed)</code> before <code>SynchronizeInputs()</code> in both its <code>UpdateState</code> method and its
+<code>AdvanceFrame</code> callback.</p>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>Do not call <code>AddLocalInput</code> from the handler's <code>AdvanceFrame</code>. During a rollback it returns
+<a class="xref" href="../api/Backdash.ResultCode.html"><code>ResultCode.InRollback</code></a>. Local input is added only once per tick, by the main loop.</p>
+</div>
+<h2 id="handling-result-codes">Handling result codes</h2>
+<p><a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_AddLocalInput_"><code>AddLocalInput</code></a> and
+<a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_SynchronizeInputs_"><code>SynchronizeInputs</code></a> return a
+<a class="xref" href="../api/Backdash.ResultCode.html"><code>ResultCode</code></a>. Both samples handle any value other than <code>Ok</code> the same way: they return from
+the update without simulating and without calling <code>AdvanceFrame</code>, and try again on the next tick. The rendering of the
+current state continues as usual.</p>
+<p>The values you will usually see in a game loop:</p>
+<table>
+<thead>
+<tr>
+<th>Result code</th>
+<th>Meaning</th>
+<th>What to do</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>NotSynchronized</code></td>
+<td>The session is still synchronizing with the peers (before <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnSessionStart_"><code>OnSessionStart</code></a>).</td>
+<td>Skip the simulation, keep calling <code>BeginFrame</code> every tick. Show a &quot;connecting&quot; screen, as SpaceWar does using the peer events.</td>
+</tr>
+<tr>
+<td><code>PredictionThreshold</code></td>
+<td>This peer is too many frames ahead of the last confirmed remote input (see <a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_PredictionFrames"><code>PredictionFrames</code></a>).</td>
+<td>Skip the frame. The game pauses until remote inputs arrive. This is normal with lag spikes; frequent occurrences point to a bad connection.</td>
+</tr>
+<tr>
+<td><code>InRollback</code></td>
+<td><code>AddLocalInput</code> was called during a rollback.</td>
+<td>A bug in your loop: only add local input from the main loop.</td>
+</tr>
+<tr>
+<td><code>InputDropped</code></td>
+<td>The local input was accepted, but it could not be queued for sending to at least one peer.</td>
+<td>Log it. The sending queue size is <code>MaxPendingInputs</code> in the protocol options, see <a href="configuration.html">Configuration</a>.</td>
+</tr>
+<tr>
+<td><code>InvalidNetcodePlayer</code>, <code>PlayerOutOfRange</code></td>
+<td>The player passed to <code>AddLocalInput</code> is not a local player of this session.</td>
+<td>A bug: pass the <a class="xref" href="../api/Backdash.NetcodePlayer.html"><code>NetcodePlayer</code></a> instance that you added to the session.</td>
+</tr>
+</tbody>
+</table>
+<p>ConsoleGame shows the last error code on screen; SpaceWar keeps the logging line commented out. Logging non-<code>Ok</code> results
+at a debug level is useful while integrating.</p>
+<h2 id="time-synchronization">Time synchronization</h2>
+<p>When the session detects that this peer runs ahead of the others, it calls
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_TimeSync_"><code>TimeSync(FrameSpan framesAhead)</code></a> on the handler. The game should
+slow down by roughly that many frames so the peers stay in step. The two samples show two ways to do it:</p>
+<ul>
+<li><p><strong>Skip ticks (SpaceWar).</strong> The handler only stores how long to wait. The main loop keeps calling <code>BeginFrame</code>, but
+skips input and simulation until the wait is consumed:</p>
+<pre><code class="lang-csharp">public void TimeSync(FrameSpan framesAhead) =&gt;
+    nonGameState.SleepTime = framesAhead.Duration();
+
+public void Update(TimeSpan deltaTime)
+{
+    session.BeginFrame();
+
+    if (nonGameState.Sleeping) // SleepTime &gt; TimeSpan.Zero
+    {
+        nonGameState.SleepTime -= deltaTime;
+        return;
+    }
+
+    // ... add input, synchronize, simulate
+}
+</code></pre>
+</li>
+<li><p><strong>Block (ConsoleGame).</strong> The handler sleeps the game thread:</p>
+<pre><code class="lang-csharp">public void TimeSync(FrameSpan framesAhead) =&gt; Thread.Sleep(framesAhead.Duration());
+</code></pre>
+<p>This is simpler, but it freezes the whole loop (including rendering) for the duration.</p>
+</li>
+</ul>
+<p>Skipping ticks is the better fit for engines with a render loop, because the game keeps drawing and the session keeps
+processing network messages in <code>BeginFrame</code> during the wait.</p>
+<div class="NOTE">
+<h5>Note</h5>
+<p><a class="xref" href="../api/Backdash.FrameSpan.html#Backdash_FrameSpan_Duration_"><code>FrameSpan.Duration()</code></a> without arguments uses the global
+<a class="xref" href="../api/Backdash.FrameTime.html#Backdash_FrameTime_CurrentFrameRate"><code>FrameTime.CurrentFrameRate</code></a> (60 by default), not the session frame
+rate. If your session uses another frame rate, use <code>framesAhead.Duration(session.TargetFrameRate)</code>.</p>
+</div>
+<h2 id="separating-simulation-from-presentation">Separating simulation from presentation</h2>
+<p>Everything that runs inside the simulation step can run several times for the same frame: once when predicted, and
+again in each rollback that re-simulates it. Keep the simulation free of side effects that the player can perceive:</p>
+<ul>
+<li><strong>Game state</strong> is what you save in <code>SaveState</code>, restore in <code>LoadState</code> and advance in the simulation step. In
+SpaceWar this is <code>GameState</code> (ships, bullets, scores).</li>
+<li><strong>Non-game state</strong> is everything else: connection status, UI text, background animation, the local player handle.
+SpaceWar keeps it in <code>NonGameState</code>, which is never saved or loaded.</li>
+<li><strong>Rendering</strong> reads the game state and never changes it. SpaceWar's <code>Renderer.Draw(GameState, NonGameState)</code> runs
+from <code>Game.Draw</code>, after the frame has been fully resolved, so a rollback never causes a sprite to be drawn twice.</li>
+</ul>
+<p>Sounds, particles, camera shakes and rumble need more care, because they are usually triggered by events that happen
+inside the simulation (a hit, an explosion). The samples have no audio, so here are the general options:</p>
+<ul>
+<li><p><strong>Derive effects from the state when presenting.</strong> Compare the current state with what was last presented (e.g. &quot;this
+ship's health went down since the last drawn frame&quot;) and trigger the effect from <code>Draw</code>/the presentation code.</p>
+</li>
+<li><p><strong>Skip effects during rollback.</strong> Check <a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_IsInRollback"><code>IsInRollback</code></a> when the
+simulation wants to emit an effect:</p>
+<pre><code class="lang-csharp">void OnShipHit(Ship ship)
+{
+    ship.Health -= 10; // game state: always applied
+
+    if (!session.IsInRollback) // presentation: only for frames simulated by the main loop
+        effects.PlayHitSound(ship.Position);
+}
+</code></pre>
+<p>The trade-off: an event that only exists in the corrected timeline (for example, a hit that was mispredicted as a
+miss) happens during the re-simulation, so its effect is skipped.</p>
+</li>
+<li><p>The handler also has optional <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_BeginRollback_"><code>BeginRollback</code></a> and
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_EndRollback_"><code>EndRollback</code></a> notifications that you can implement to, for
+example, mute an effects queue during the re-simulation and reconcile it afterwards.</p>
+</li>
+</ul>
+<p>See <a href="state_management.html">State Management</a> for what belongs in the saved state.</p>
+<h2 id="threading">Threading</h2>
+<p>Treat the session as owned by your game loop thread: create it, call <code>Start</code>, call every per-frame method and dispose it
+from that thread. The handler callbacks run on that thread as well (see <a href="#where-the-callbacks-run">Where the callbacks run</a>).</p>
+<p>The network I/O and other background work of the session is started by
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_Start_"><code>Start</code></a>. By default it runs on separate threads
+(<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_UseBackgroundThreads"><code>UseBackgroundThreads</code></a> is <code>true</code>, also set with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithBackgroundThreads_"><code>WithBackgroundThreads</code></a>). Messages received in the
+background are queued and only applied to the session when your thread calls <code>BeginFrame</code>, so you do not need to
+synchronize anything yourself.</p>
+<p>Keep the default unless your platform does not allow it; with <code>false</code>, <code>Start</code> does not move the background work to a
+separate thread.</p>
+<h2 id="session-lifetime">Session lifetime</h2>
+<ul>
+<li>Set the handler (<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_SetHandler_"><code>SetHandler</code></a>, or <code>WithHandler</code> on the builder)
+<strong>before</strong> calling <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_Start_"><code>Start</code></a>.</li>
+<li>A session is used for a single match. To play again or against someone else, dispose it and build a new one.</li>
+<li>Dispose the session when the match ends or the game exits. Disposing closes the connections and calls
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnSessionClose_"><code>OnSessionClose</code></a> on the handler.
+<ul>
+<li>SpaceWar disposes it in <code>Game1.Dispose(bool)</code>, and <code>SpaceWar.Lobby</code> in the <code>Dispose</code> of the scene that owns the
+match.</li>
+<li>ConsoleGame calls <code>session.Dispose()</code> and then <code>await session.WaitUntilFinish()</code> to wait for the background work
+to stop. <a class="xref" href="../api/Backdash.INetcodeSession.html"><code>INetcodeSession</code></a> is also <code>IAsyncDisposable</code>, and <code>DisposeAsync</code>
+does both.</li>
+</ul>
+</li>
+</ul>
+<h2 id="monogame-skeleton">MonoGame skeleton</h2>
+<p>This skeleton has the same structure as SpaceWar (<code>Game1</code> + <code>GameSession</code>), reduced to the parts that matter for the
+netcode. <code>MyGameInput</code> is your input type and <code>MyGameState</code> your deterministic game state; see
+<a href="getting_started.html">Getting Started</a> and <a href="serialization.html">Serialization</a>.</p>
+<pre><code class="lang-csharp">using Backdash;
+using Backdash.Serialization;
+using Microsoft.Xna.Framework;
+using Microsoft.Xna.Framework.Graphics;
+using Microsoft.Xna.Framework.Input;
+
+[Flags]
+public enum MyGameInput : byte
+{
+    None = 0,
+    Left = 1 &lt;&lt; 0,
+    Right = 1 &lt;&lt; 1,
+    Fire = 1 &lt;&lt; 2,
+}
+
+public sealed class MyGameState
+{
+    public int Score;
+
+    public void Update(ReadOnlySpan&lt;MyGameInput&gt; inputs)
+    {
+        // deterministic step: no delta time, no DateTime.Now, no System.Random
+    }
+
+    public void Save(ref readonly BinaryBufferWriter writer) =&gt; writer.Write(in Score);
+    public void Load(ref readonly BinaryBufferReader reader) =&gt; reader.Read(ref Score);
+}
+
+// Owns the per-frame logic and is also the session handler
+public sealed class Match(INetcodeSession&lt;MyGameInput&gt; session) : INetcodeSessionHandler
+{
+    readonly MyGameState gameState = new();
+    readonly NetcodePlayer? localPlayer = session.GetLocalPlayer(); // null for spectators
+    TimeSpan sleepTime;
+
+    public void Update(TimeSpan elapsed)
+    {
+        session.BeginFrame();
+
+        if (sleepTime &gt; TimeSpan.Zero)
+        {
+            sleepTime -= elapsed;
+            return;
+        }
+
+        if (localPlayer is not null
+            &amp;&amp; session.AddLocalInput(localPlayer, ReadInput(Keyboard.GetState())) is not ResultCode.Ok)
+            return;
+
+        if (session.SynchronizeInputs() is not ResultCode.Ok)
+            return;
+
+        Step();
+    }
+
+    // shared by the main loop and the rollback
+    void Step()
+    {
+        gameState.Update(session.CurrentInputs);
+        session.AdvanceFrame();
+    }
+
+    public void Draw(SpriteBatch spriteBatch)
+    {
+        // read gameState and draw it; never modify it here
+    }
+
+    static MyGameInput ReadInput(KeyboardState keyboard)
+    {
+        var input = MyGameInput.None;
+        if (keyboard.IsKeyDown(Keys.Left)) input |= MyGameInput.Left;
+        if (keyboard.IsKeyDown(Keys.Right)) input |= MyGameInput.Right;
+        if (keyboard.IsKeyDown(Keys.LeftControl)) input |= MyGameInput.Fire;
+        return input;
+    }
+
+    // INetcodeSessionHandler
+    public void AdvanceFrame()
+    {
+        session.SynchronizeInputs();
+        Step();
+    }
+
+    public void SaveState(Frame frame, ref readonly BinaryBufferWriter writer) =&gt; gameState.Save(in writer);
+    public void LoadState(Frame frame, ref readonly BinaryBufferReader reader) =&gt; gameState.Load(in reader);
+
+    public void TimeSync(FrameSpan framesAhead) =&gt;
+        sleepTime = framesAhead.Duration(session.TargetFrameRate);
+
+    public void OnSessionStart() { /* hide the &quot;connecting&quot; screen */ }
+    public void OnSessionClose() { /* show &quot;disconnected&quot; */ }
+    public void OnPeerEvent(NetcodePlayer player, in PeerEventInfo evt) { /* update connection UI */ }
+}
+
+public sealed class MyGame : Game
+{
+    readonly GraphicsDeviceManager graphics;
+    readonly INetcodeSession&lt;MyGameInput&gt; session;
+    SpriteBatch spriteBatch = null!;
+    Match match = null!;
+
+    public MyGame(INetcodeSession&lt;MyGameInput&gt; session)
+    {
+        graphics = new(this);
+        this.session = session;
+        // MonoGame defaults: IsFixedTimeStep = true, TargetElapsedTime = 1/60 s
+    }
+
+    protected override void Initialize()
+    {
+        base.Initialize(); // calls LoadContent
+        session.Start();
+    }
+
+    protected override void LoadContent()
+    {
+        spriteBatch = new(GraphicsDevice);
+        match = new(session);
+        session.SetHandler(match);
+    }
+
+    protected override void Update(GameTime gameTime)
+    {
+        match.Update(gameTime.ElapsedGameTime);
+        base.Update(gameTime);
+    }
+
+    protected override void Draw(GameTime gameTime)
+    {
+        GraphicsDevice.Clear(Color.Black);
+        spriteBatch.Begin();
+        match.Draw(spriteBatch);
+        spriteBatch.End();
+        base.Draw(gameTime);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        session.Dispose();
+        base.Dispose(disposing);
+    }
+}
+</code></pre>
+<p>The entry point builds the session and runs the game, like <code>SpaceWar/Program.cs</code>:</p>
+<pre><code class="lang-csharp">using System.Net;
+using Backdash;
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9000)
+    .WithInputDelayFrames(2)
+    .WithPlayers(
+        NetcodePlayer.CreateLocal(),
+        NetcodePlayer.CreateRemote(IPEndPoint.Parse(&quot;127.0.0.1:9001&quot;))
+    )
+    .ForRemote()
+    .Build();
+
+using MyGame game = new(session);
+game.Run();
+</code></pre>
+<h2 id="console-loop-skeleton">Console loop skeleton</h2>
+<p>ConsoleGame has no engine: it uses a <code>PeriodicTimer</code> as a fixed-step loop and a <code>CancellationTokenSource</code> (cancelled
+with Ctrl+C) to stop it. The structure of <code>ConsoleGame/Program.cs</code> and <code>ConsoleGame/Game.cs</code>, reduced:</p>
+<pre><code class="lang-csharp">using System.Net;
+using Backdash;
+using Backdash.Serialization;
+
+using CancellationTokenSource cts = new();
+Console.CancelKeyPress += (_, e) =&gt;
+{
+    e.Cancel = true;
+    cts.Cancel();
+};
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9000)
+    .WithInputDelayFrames(2)
+    .WithPlayers(
+        NetcodePlayer.CreateLocal(),
+        NetcodePlayer.CreateRemote(IPEndPoint.Parse(&quot;127.0.0.1:9001&quot;))
+    )
+    .ForRemote()
+    .Build();
+
+ConsoleMatch match = new(session);
+session.SetHandler(match);
+session.Start(cts.Token);
+
+await match.Run(cts.Token);
+
+session.Dispose();
+await session.WaitUntilFinish();
+
+public sealed class ConsoleMatch(INetcodeSession&lt;MyGameInput&gt; session) : INetcodeSessionHandler
+{
+    readonly MyGameState gameState = new();
+    readonly NetcodePlayer localPlayer = session.GetLocalPlayer()
+                                         ?? throw new InvalidOperationException(&quot;no local player&quot;);
+
+    public async Task Run(CancellationToken ct)
+    {
+        var frameDuration = FrameTime.ToDuration(1, session.TargetFrameRate);
+        using PeriodicTimer timer = new(frameDuration);
+        try
+        {
+            do Update();
+            while (await timer.WaitForNextTickAsync(ct));
+        }
+        catch (OperationCanceledException)
+        {
+            // stopped with Ctrl+C
+        }
+    }
+
+    void Update()
+    {
+        session.BeginFrame();
+
+        if (session.AddLocalInput(localPlayer, ReadInput()) is ResultCode.Ok
+            &amp;&amp; session.SynchronizeInputs() is ResultCode.Ok)
+            Step();
+
+        Draw();
+    }
+
+    void Step()
+    {
+        gameState.Update(session.CurrentInputs);
+        session.AdvanceFrame();
+    }
+
+    void Draw() { /* write gameState to the console */ }
+
+    static MyGameInput ReadInput()
+    {
+        var input = MyGameInput.None;
+        if (!Console.KeyAvailable) return input;
+        var key = Console.ReadKey(true).Key;
+        if (key is ConsoleKey.LeftArrow) input |= MyGameInput.Left;
+        if (key is ConsoleKey.RightArrow) input |= MyGameInput.Right;
+        if (key is ConsoleKey.Spacebar) input |= MyGameInput.Fire;
+        return input;
+    }
+
+    public void AdvanceFrame()
+    {
+        session.SynchronizeInputs();
+        Step();
+    }
+
+    public void SaveState(Frame frame, ref readonly BinaryBufferWriter writer) =&gt; gameState.Save(in writer);
+    public void LoadState(Frame frame, ref readonly BinaryBufferReader reader) =&gt; gameState.Load(in reader);
+    public void TimeSync(FrameSpan framesAhead) =&gt; Thread.Sleep(framesAhead.Duration(session.TargetFrameRate));
+    public void OnSessionStart() { }
+    public void OnSessionClose() { }
+    public void OnPeerEvent(NetcodePlayer player, in PeerEventInfo evt) { }
+}
+</code></pre>
+<p><code>MyGameInput</code> and <code>MyGameState</code> are the same types as in the MonoGame skeleton.</p>
+<h2 id="godot">Godot</h2>
+<p>A Godot sample is available in a separate repository:
+<a href="https://github.com/Delta3-Studio/BackdashGodotSample">Delta3-Studio/BackdashGodotSample</a>.</p>
+<p>The same pattern applies: use <code>_PhysicsProcess</code> as the fixed tick, with the physics tick rate set to the session frame
+rate. Call <code>BeginFrame</code>, add the local input, synchronize, step the simulation and call <code>AdvanceFrame</code> from there, and
+draw from the game state in the rendering code. Keep the game state in plain C# data that you can save and load,
+instead of relying on the engine's physics state, so it can be restored in a rollback. Refer to that repository for the
+actual code.</p>
+<h2 id="see-also">See also</h2>
+<ul>
+<li><a href="getting_started.html">Getting Started</a></li>
+<li><a href="session_modes.html">Session Modes</a></li>
+<li><a href="connection_events.html">Connection Events</a></li>
+<li><a href="state_management.html">State Management</a></li>
+<li><a href="lobby.html">Lobby and NAT Traversal</a></li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/engine_integration.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

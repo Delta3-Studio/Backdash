@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Testing Under Bad Network Conditions | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Testing Under Bad Network Conditions | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/network_testing.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="testing-under-bad-network-conditions">Testing Under Bad Network Conditions</h1>
+
+<p>Rollback netcode is easy to get working on <code>localhost</code>, where the ping is close to zero and no packet is ever lost.
+Real players have latency, jitter, and packet loss, and that is where bugs show up: desyncs that only happen after a
+long rollback, UI that never handles a disconnection, or a game loop that ignores
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_TimeSync_"><code>TimeSync</code></a>.</p>
+<p>This page shows how to reproduce those conditions on a single machine:</p>
+<ul>
+<li><a href="#simulating-latency-and-jitter">simulated latency and jitter</a> built into Backdash</li>
+<li><a href="#simulating-packet-loss">packet loss</a> with a custom socket or an OS-level tool</li>
+<li><a href="#running-several-local-instances">running several local instances</a> of your game</li>
+<li><a href="#random-inputs-for-soak-testing">random inputs</a> for soak testing</li>
+<li><a href="#automated-tests-and-ci">automated tests and CI</a></li>
+</ul>
+<h2 id="simulating-latency-and-jitter">Simulating latency and jitter</h2>
+<p>Backdash can delay the packets that a session sends. It is configured in
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html"><code>ProtocolOptions</code></a>:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_NetworkFixedLatency"><code>NetworkFixedLatency</code></a></td>
+<td><code>0</code></td>
+<td>Constant delay added to every outgoing packet.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_NetworkLatency"><code>NetworkLatency</code></a></td>
+<td><code>0</code></td>
+<td>Variable delay (jitter range) added on top. It is shaped by <code>LatencyStrategy</code>.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_LatencyStrategy"><code>LatencyStrategy</code></a></td>
+<td><code>Gaussian</code></td>
+<td>How the variable delay is picked for each packet.</td>
+</tr>
+</tbody>
+</table>
+<p>The delay of each packet is <code>NetworkFixedLatency + jitter</code>, where the jitter is calculated from <code>NetworkLatency</code>
+according to the <a class="xref" href="../api/Backdash.Network.LatencyStrategy.html"><code>LatencyStrategy</code></a>:</p>
+<table>
+<thead>
+<tr>
+<th>Strategy</th>
+<th>Jitter for <code>NetworkLatency = L</code></th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Constant</code></td>
+<td>Always <code>L</code>.</td>
+</tr>
+<tr>
+<td><code>Gaussian</code></td>
+<td>Normally distributed around <code>L / 2</code>, clamped between <code>0</code> and <code>L</code>.</td>
+</tr>
+<tr>
+<td><code>ContinuousUniform</code></td>
+<td>Uniformly distributed between <code>L / 3</code> and <code>L</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Use the builder methods:</p>
+<pre><code class="lang-csharp">using Backdash;
+using Backdash.Network;
+
+var builder = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(port);
+
+#if DEBUG
+builder
+    .WithFixedNetworkLatency(40)                             // 40ms on every packet
+    .WithNetworkLatency(30, LatencyStrategy.ContinuousUniform); // plus 10..30ms of jitter
+#endif
+
+var session = builder
+    .WithPlayers(players)
+    .ForRemote()
+    .Build();
+</code></pre>
+<p><a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithNetworkLatency_"><code>WithNetworkLatency</code></a> accepts a <code>TimeSpan</code> or
+milliseconds, plus an optional strategy.
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithNetworkFixedLatency_"><code>WithNetworkFixedLatency</code></a> takes a <code>TimeSpan</code>, and
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithFixedNetworkLatency_"><code>WithFixedNetworkLatency</code></a> takes milliseconds.</p>
+<p>Keep these points in mind when reading the numbers:</p>
+<ul>
+<li><strong>Only outgoing packets are delayed.</strong> The delay is applied by the session that has the option set. If you set it on
+only one peer, the round trip time grows by that one delay. To simulate a symmetric link, set it on every instance.
+The ping reported in the stats is roughly the sum of both sides' delays.</li>
+<li><strong>Packets are not reordered.</strong> Packets go out one at a time from a single send queue, so jitter makes delivery
+uneven but keeps the order.</li>
+<li><strong>It costs CPU.</strong> The send loop busy-waits until each packet is due.</li>
+<li><strong>Very high latency can drop packets.</strong> Delayed packets stay in the send queue. If it grows past
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_MaxPackageQueue"><code>MaxPackageQueue</code></a> (default <code>64</code>), the oldest packets are
+discarded.</li>
+</ul>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>These options are for development only. Make sure they cannot be enabled in a release build, for example with
+<code>#if DEBUG</code> or a developer-only command line flag.</p>
+</div>
+<p>The SpaceWar sample has these calls commented out in <code>samples/SpaceWar/Program.cs</code>. Uncomment them to try it.</p>
+<h2 id="simulating-packet-loss">Simulating packet loss</h2>
+<p>Backdash has no built-in packet loss option. You can add it in your own code with a custom socket, or outside your
+process with an OS tool.</p>
+<h3 id="with-a-custom-socket">With a custom socket</h3>
+<p>Sessions send and receive through an <a class="xref" href="../api/Backdash.Network.Client.IPeerSocket.html"><code>IPeerSocket</code></a>, which you can replace
+with <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithSocketFactory_"><code>WithSocketFactory</code></a>. A small decorator around the
+default <a class="xref" href="../api/Backdash.Network.Client.UdpSocket.html"><code>UdpSocket</code></a> can drop a percentage of the outgoing packets:</p>
+<pre><code class="lang-csharp">using System.Net;
+using System.Net.Sockets;
+using Backdash.Network.Client;
+
+public sealed class LossySocket(IPeerSocket inner, double lossRate) : IPeerSocket
+{
+    public AddressFamily AddressFamily =&gt; inner.AddressFamily;
+    public int Port =&gt; inner.Port;
+
+    public ValueTask&lt;int&gt; ReceiveFromAsync(
+        Memory&lt;byte&gt; buffer, SocketAddress address, CancellationToken cancellationToken) =&gt;
+        inner.ReceiveFromAsync(buffer, address, cancellationToken);
+
+    public ValueTask&lt;SocketReceiveFromResult&gt; ReceiveAsync(
+        Memory&lt;byte&gt; buffer, CancellationToken cancellationToken) =&gt;
+        inner.ReceiveAsync(buffer, cancellationToken);
+
+    public ValueTask&lt;int&gt; SendToAsync(
+        ReadOnlyMemory&lt;byte&gt; buffer, SocketAddress socketAddress, CancellationToken cancellationToken) =&gt;
+        Drop()
+            ? ValueTask.FromResult(buffer.Length) // pretend it was sent
+            : inner.SendToAsync(buffer, socketAddress, cancellationToken);
+
+    public ValueTask&lt;int&gt; SendToAsync(
+        ReadOnlyMemory&lt;byte&gt; buffer, EndPoint remoteEndPoint, CancellationToken cancellationToken) =&gt;
+        Drop()
+            ? ValueTask.FromResult(buffer.Length)
+            : inner.SendToAsync(buffer, remoteEndPoint, cancellationToken);
+
+    public void Update() =&gt; inner.Update();
+    public void Close() =&gt; inner.Close();
+    public void Dispose() =&gt; inner.Dispose();
+
+    bool Drop() =&gt; Random.Shared.NextDouble() &lt; lossRate;
+}
+</code></pre>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(port)
+    .WithSocketFactory((port, options) =&gt; new LossySocket(new UdpSocket(port, options.UseIPv6), lossRate: 0.05))
+    .WithPlayers(players)
+    .ForRemote()
+    .Build();
+</code></pre>
+<div class="NOTE">
+<h5>Note</h5>
+<p>A dropped send must still return the full buffer length. The session expects every send to report the size of the
+packet it gave to the socket.</p>
+</div>
+<p>The same approach works for any other effect you want to simulate, such as duplicated packets or a link that goes
+silent for a few seconds to test the <a href="connection_events.html#disconnection">disconnect timeouts</a>. See
+<a href="custom_transport.html">Custom Transport</a> for more about <code>IPeerSocket</code>.</p>
+<div class="TIP">
+<h5>Tip</h5>
+<p>The Backdash repository has a complete in-memory network with latency, packet loss, and duplication that it uses to
+run real sessions in its tests: <code>tests/Backdash.Tests/TestUtils/Network/InMemoryNetwork.cs</code>. It needs no real
+sockets, which makes it a good starting point for your own automated tests.</p>
+</div>
+<h3 id="with-os-level-tools">With OS-level tools</h3>
+<p>Tools that shape traffic at the operating system level work with any build of your game and affect every packet,
+including the ones from a lobby or relay server. They are optional:</p>
+<ul>
+<li><p><strong>Windows:</strong> <a href="https://jagt.github.io/clumsy/">clumsy</a> can add lag, drop, throttle, duplicate, and reorder packets.
+Use a filter such as <code>udp and udp.DstPort &gt;= 9000 and udp.DstPort &lt;= 9010</code> to affect only your game ports.</p>
+</li>
+<li><p><strong>Linux:</strong> <code>tc</code> with the <code>netem</code> queue discipline. For example, on the loopback interface:</p>
+<pre><code class="lang-bash"># 50ms +/- 10ms of delay and 2% packet loss
+sudo tc qdisc add dev lo root netem delay 50ms 10ms loss 2%
+
+# remove it when you are done
+sudo tc qdisc del dev lo root
+</code></pre>
+<p>This affects <strong>all</strong> loopback traffic on the machine, not only your game.</p>
+</li>
+<li><p><strong>macOS:</strong> the Network Link Conditioner (part of Apple's Additional Tools for Xcode) provides similar profiles.</p>
+</li>
+</ul>
+<h2 id="running-several-local-instances">Running several local instances</h2>
+<p>To test a remote session on one machine, run one game process for each player. Each process binds a different UDP
+port, and the players address each other through <code>127.0.0.1</code>.</p>
+<p>Make the port and the peers configurable from the command line. The SpaceWar sample (<code>samples/SpaceWar/Program.cs</code>)
+uses this format:</p>
+<pre><code>SpaceWar &lt;local port&gt; &lt;number of players&gt; &lt;player 1&gt; &lt;player 2&gt; ...
+</code></pre>
+<p>Each player argument is <code>local</code>, the <code>ip:port</code> of a remote player, or <code>s:ip:port</code> for a spectator. A spectator instance
+uses <code>spectate &lt;host ip:port&gt;</code> instead. For example, two players and a spectator watching player 1:</p>
+<pre><code class="lang-bash">dotnet run --project samples/SpaceWar -- 9000 2 local 127.0.0.1:9001 s:127.0.0.1:9100
+dotnet run --project samples/SpaceWar -- 9001 2 127.0.0.1:9000 local
+dotnet run --project samples/SpaceWar -- 9100 2 spectate 127.0.0.1:9000
+</code></pre>
+<p>Every instance must list the players in the same order. Only the <code>local</code> entry moves.</p>
+<p>Ready-made launchers are in the repository:</p>
+<ul>
+<li><code>samples/SpaceWar/scripts/windows/*.cmd</code> and <code>samples/SpaceWar/scripts/linux/*.sh</code>: 2, 3, or 4 players, with or
+without spectators, plus sync test and replay modes.</li>
+<li><code>samples/ConsoleGame/start_2players*.cmd</code>: the console sample with 2 players and spectators.</li>
+<li><code>samples/.run/</code>: JetBrains Rider run configurations, including the <code>SpaceWar P1+P2</code> compound configuration that
+starts both players together.</li>
+</ul>
+<p>The same pattern in your own game:</p>
+<pre><code class="lang-csharp">using Backdash;
+
+// usage: MyGame &lt;port&gt; &lt;remote port&gt;
+var port = int.Parse(args[0]);
+var remotePort = int.Parse(args[1]);
+
+// keep the same player order on every instance
+NetcodePlayer[] players = port &lt; remotePort
+    ? [NetcodePlayer.CreateLocal(), NetcodePlayer.CreateRemote(remotePort)]
+    : [NetcodePlayer.CreateRemote(remotePort), NetcodePlayer.CreateLocal()];
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(port)
+    .WithPlayers(players)
+    .WithFileLogWriter($&quot;logs/player_{port}.log&quot;, append: false) // one log file per instance
+    .ForRemote()
+    .Build();
+</code></pre>
+<p><a class="xref" href="../api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_CreateRemote_"><code>NetcodePlayer.CreateRemote(int port)</code></a> creates a remote player on
+<code>127.0.0.1</code>. Writing one log file per instance makes it much easier to compare what each peer saw. See
+<a href="logging.html">Logging</a>.</p>
+<h3 id="what-to-look-at">What to look at</h3>
+<p>While the instances run with simulated latency or loss:</p>
+<ul>
+<li>Show <code>MaxPing</code>, <code>RollbackFrames</code>, and <code>DynamicFrameDelay</code> on screen, and enable
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithPlayerStats_"><code>WithPlayerStats()</code></a> and
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithNetworkPackageStats_"><code>WithNetworkPackageStats()</code></a> to see per-peer ping,
+frame advantage, packet rate, and bandwidth. See <a href="connection_events.html#network-stats">Network stats</a>.</li>
+<li>Watch for <code>ChecksumMismatch</code> peer events. Any mismatch is a determinism bug in your game.</li>
+<li>Make sure your game handles <a href="connection_events.html#time-synchronization"><code>TimeSync</code></a>. Without it, one instance keeps
+running ahead and the other one rolls back far more.</li>
+<li>Test disconnections: close one instance, or freeze it in the debugger, and check that the others show
+<code>ConnectionInterrupted</code>, then <code>Disconnected</code>, and keep running. SpaceWar disconnects a player when you press the
+number keys <code>1</code> to <code>4</code>, which calls <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_DisconnectPlayer_"><code>DisconnectPlayer</code></a>.</li>
+</ul>
+<div class="TIP">
+<h5>Tip</h5>
+<p>While you step through code in the debugger, the other instances stop receiving packets and will disconnect you
+after <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_DisconnectTimeout"><code>DisconnectTimeout</code></a>. Use
+<code>WithDisconnectTimeout(false)</code> in debug sessions to turn off the automatic disconnection.</p>
+</div>
+<h2 id="random-inputs-for-soak-testing">Random inputs for soak testing</h2>
+<p>Long sessions with constantly changing inputs cause many mispredictions and rollbacks, which is exactly what you want
+when you hunt for determinism bugs.</p>
+<h3 id="in-a-synctest-session">In a SyncTest session</h3>
+<p>A SyncTest session can replace the local inputs with generated ones. Set an
+<a class="xref" href="../api/Backdash.Synchronizing.Input.IInputGenerator-1.html"><code>IInputGenerator&lt;TInput&gt;</code></a> in
+<a class="xref" href="../api/Backdash.Options.SyncTestOptions-1.html"><code>SyncTestOptions&lt;TInput&gt;</code></a>. When one is set, every call to
+<a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_AddLocalInput_"><code>AddLocalInput</code></a> uses the generator's <code>Next()</code> value instead of the
+input you passed.</p>
+<ul>
+<li><a class="xref" href="../api/Backdash.Options.SyncTestOptions-1.html#Backdash_Options_SyncTestOptions_1_UseRandomInputProvider_"><code>UseRandomInputProvider()</code></a> uses
+<a class="xref" href="../api/Backdash.Synchronizing.Input.RandomInputGenerator-1.html"><code>RandomInputGenerator&lt;TInput&gt;</code></a>, which fills the whole
+input struct with random bytes.</li>
+<li><a class="xref" href="../api/Backdash.Options.SyncTestOptions-1.html#Backdash_Options_SyncTestOptions_1_UseInputProvider_"><code>UseInputProvider&lt;T&gt;()</code></a> or the
+<a class="xref" href="../api/Backdash.Options.SyncTestOptions-1.html#Backdash_Options_SyncTestOptions_1_InputProvider"><code>InputProvider</code></a> property set your own generator.</li>
+</ul>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .ForSyncTest(options =&gt; options
+        .CheckDistance(4)
+        .UseRandomInputProvider())
+    .Build();
+</code></pre>
+<p>Random bytes are not always valid inputs. A <code>bool</code> field can receive values other than <code>0</code> and <code>1</code>, and an enum can
+receive undefined values, which your game may handle in unexpected ways. If that matters, write a generator that only
+produces valid inputs:</p>
+<pre><code class="lang-csharp">using Backdash.Synchronizing.Input;
+
+public sealed class MyGameInputGenerator : IInputGenerator&lt;MyGameInput&gt;
+{
+    readonly Random random = new(42); // fixed seed: reproducible runs
+
+    public MyGameInput Next()
+    {
+        MyGameInput input = MyGameInput.None;
+        if (random.Next(2) == 0) input |= MyGameInput.Left;
+        else if (random.Next(2) == 0) input |= MyGameInput.Right;
+        if (random.Next(10) == 0) input |= MyGameInput.Fire;
+        return input;
+    }
+}
+</code></pre>
+<pre><code class="lang-csharp">.ForSyncTest(options =&gt; options.UseInputProvider&lt;MyGameInputGenerator&gt;())
+</code></pre>
+<p>In the SpaceWar sample, run the <code>sync-test-auto</code> mode (for example, <code>start_sync_test_auto.cmd</code>) to see a SyncTest
+session driven by random inputs.</p>
+<h3 id="in-a-remote-session">In a remote session</h3>
+<p>Input generators are used only by SyncTest sessions. To soak test real network play, add a &quot;bot&quot; switch to your own
+input reading, and run several instances with it turned on and simulated latency or packet loss:</p>
+<pre><code class="lang-csharp">var input = botMode ? inputGenerator.Next() : ReadKeyboard();
+session.AddLocalInput(localPlayer, input);
+</code></pre>
+<p>This is safe because inputs are what Backdash synchronizes: the generator runs only on the machine that owns the
+player, and the other peers receive the result. Combine it with the consistency check (enabled by default), and any
+desync shows up as a <code>ChecksumMismatch</code> event.</p>
+<h2 id="automated-tests-and-ci">Automated tests and CI</h2>
+<p>A SyncTest session needs no network, runs as fast as you call it, and by default
+(<a class="xref" href="../api/Backdash.Options.SyncTestOptions-1.html#Backdash_Options_SyncTestOptions_1_ThrowOnDesync"><code>ThrowOnDesync</code></a>) throws a
+<a class="xref" href="../api/Backdash.Core.NetcodeException.html"><code>NetcodeException</code></a> from <code>AdvanceFrame</code> when a resimulated frame does not match.
+That makes it a good fit for unit tests and CI: build a headless instance of your simulation, feed it generated inputs
+for a few thousand frames, and let the exception fail the test.</p>
+<pre><code class="lang-csharp">using var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPlayers(NetcodePlayer.CreateLocal(), NetcodePlayer.CreateLocal())
+    .WithHandler(game) // your headless INetcodeSessionHandler
+    .ForSyncTest(options =&gt; options
+        .CheckDistance(8)
+        .UseInputProvider&lt;MyGameInputGenerator&gt;())
+    .Build();
+
+game.Session = session;
+session.Start();
+
+for (var frame = 0; frame &lt; 5_000; frame++)
+    game.Update(); // BeginFrame, AddLocalInput, SynchronizeInputs, simulate, AdvanceFrame
+</code></pre>
+<p>See <a href="troubleshooting.html#use-synctest-to-find-desynchronization">Use SyncTest to Find Desynchronization</a> for how to
+configure the SyncTest session, log the mismatching states, and plug in a desync handler.</p>
+<p>To go further, you can run several real remote sessions in the same test process, connected through an in-memory
+socket factory with latency and packet loss, and then compare the state of every peer on confirmed frames. The
+Backdash integration tests do exactly that in
+<code>tests/Backdash.Tests/Specs/Integration/Session/RemoteSessionTests.cs</code>.</p>
+<h2 id="see-also">See also</h2>
+<ul>
+<li><a href="connection_events.html">Connection Events and Network Stats</a></li>
+<li><a href="custom_transport.html">Custom Transport</a></li>
+<li><a href="logging.html">Logging</a></li>
+<li><a href="troubleshooting.html">Best Practices and Troubleshooting</a></li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/network_testing.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

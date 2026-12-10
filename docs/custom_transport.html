@@ -1,0 +1,498 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Custom Transport | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Custom Transport | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/custom_transport.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="custom-transport">Custom Transport</h1>
+
+<p>By default, Backdash sends its packets over UDP with <a class="xref" href="../api/Backdash.Network.Client.UdpSocket.html"><code>UdpSocket</code></a>. The
+transport is an abstraction: implement <a class="xref" href="../api/Backdash.Network.Client.IPeerSocket.html"><code>IPeerSocket</code></a>, give the session an
+<a class="xref" href="../api/Backdash.Network.Client.IPeerSocketFactory.html"><code>IPeerSocketFactory</code></a> that creates it, and the session runs over
+whatever your socket uses: a platform SDK (Steam, consoles), a relay service, an in-process channel for tests, and so on.</p>
+<p>Only network sessions use a socket: <a href="session_modes.html">remote and spectator sessions</a>. Local, sync-test, and replay
+sessions never create one.</p>
+<h2 id="how-the-session-uses-the-socket">How the session uses the socket</h2>
+<p>Each remote or spectator session has <strong>one</strong> socket:</p>
+<ol>
+<li>During <code>Build()</code>, the session calls
+<a class="xref" href="../api/Backdash.Network.Client.IPeerSocketFactory.html#Backdash_Network_Client_IPeerSocketFactory_Create_"><code>IPeerSocketFactory.Create(port, options)</code></a> with
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_LocalPort"><code>NetcodeOptions.LocalPort</code></a> and the session's
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html"><code>NetcodeOptions</code></a>.
+Exceptions thrown by the factory come out of <code>Build()</code>.</li>
+<li>On <code>Start()</code>, an internal peer client starts two loops: a <strong>receive loop</strong> that calls <code>ReceiveFromAsync</code> over and
+over, and a <strong>send loop</strong> that takes serialized messages from a queue and calls <code>SendToAsync</code>.</li>
+<li>On every <code>BeginFrame()</code>, the session calls <a class="xref" href="../api/Backdash.Network.Client.IPeerSocket.html#Backdash_Network_Client_IPeerSocket_Update_"><code>IPeerSocket.Update()</code></a>
+from your game loop.</li>
+<li>When the session stops, it calls <code>Close()</code> and then <code>Dispose()</code> on the socket. These calls can happen more than
+once, so make them idempotent.</li>
+</ol>
+<h3 id="endpoints-and-socketaddress">Endpoints and <code>SocketAddress</code></h3>
+<p>Players are created with a <code>System.Net.EndPoint</code> (for example
+<a class="xref" href="../api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_CreateRemote_"><code>NetcodePlayer.CreateRemote(EndPoint)</code></a>). The session never sends to the
+<code>EndPoint</code> directly. It calls <code>EndPoint.Serialize()</code> once, and afterwards works with the resulting
+<code>System.Net.SocketAddress</code>:</p>
+<ul>
+<li><strong>Sending</strong>: <code>SendToAsync(buffer, socketAddress, token)</code> receives the serialized address of the peer.</li>
+<li><strong>Receiving</strong>: the receive loop allocates one <code>SocketAddress</code>. <code>ReceiveFromAsync</code> must write the sender's address into
+it. The session then compares it with each peer's serialized address using <code>SocketAddress.Equals</code>, which compares the
+size and the bytes. Packets that do not match any peer are ignored.</li>
+</ul>
+<p>This allows any addressing scheme. With a custom <code>EndPoint</code> subclass:</p>
+<ul>
+<li>override <code>Serialize()</code> to put your address bytes in a <code>SocketAddress</code>;</li>
+<li>override <code>AddressFamily</code> (use <code>AddressFamily.Unspecified</code> if it is not an IP address);</li>
+<li>make your socket write <strong>exactly the same bytes and size</strong> into the receive <code>SocketAddress</code>;</li>
+<li>set <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_ReceiveSocketAddressSize"><code>ProtocolOptions.ReceiveSocketAddressSize</code></a> to
+that size. When it is <code>0</code> (the default), the receive address is created with
+<code>SocketAddress.GetMaximumAddressSize(socket.AddressFamily)</code>, which is right for IP sockets only.</li>
+</ul>
+<p>The receive <code>SocketAddress</code> is created with your socket's
+<a class="xref" href="../api/Backdash.Network.Client.IPeerSocket.html#Backdash_Network_Client_IPeerSocket_AddressFamily"><code>AddressFamily</code></a> and that size.</p>
+<h3 id="buffers">Buffers</h3>
+<ul>
+<li>The receive buffer and the send buffer are each allocated once, with
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_UdpPacketBufferSize"><code>ProtocolOptions.UdpPacketBufferSize</code></a> bytes. The default
+(<code>0</code>) becomes <code>4 × 512 × 2</code> = 4096 bytes. Your transport must be able to carry packets of that size, or you must set
+the option lower.</li>
+<li>Buffers are reused. Copy the data in <code>SendToAsync</code> if your transport keeps it after the returned task completes.
+In <code>ReceiveFromAsync</code>, write the payload into the given buffer and return its length.</li>
+<li>Outgoing messages wait in a queue of
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_MaxPackageQueue"><code>ProtocolOptions.MaxPackageQueue</code></a> entries (default <code>64</code>).
+When it is full, the oldest message is dropped.</li>
+<li>Simulated latency (<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_NetworkLatency"><code>NetworkLatency</code></a> /
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_NetworkFixedLatency"><code>NetworkFixedLatency</code></a>) is applied in the send loop,
+before your socket is called, so it works with any transport (see <a href="network_testing.html">Network Testing</a>).</li>
+</ul>
+<h2 id="the-ipeersocket-contract">The <code>IPeerSocket</code> contract</h2>
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>Used by Backdash</th>
+<th>Expected behavior</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>int Port</code></td>
+<td>Yes</td>
+<td>The bound port. Reported by <a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_LocalPort"><code>INetcodeSessionInfo.LocalPort</code></a>.</td>
+</tr>
+<tr>
+<td><code>AddressFamily AddressFamily</code></td>
+<td>Yes</td>
+<td>Address family for the receive <code>SocketAddress</code>.</td>
+</tr>
+<tr>
+<td><code>ReceiveFromAsync(Memory&lt;byte&gt; buffer, SocketAddress address, CancellationToken)</code></td>
+<td>Yes</td>
+<td>Wait for one datagram, copy it into <code>buffer</code>, write the sender into <code>address</code>, and return the byte count. Returning <code>0</code> means &quot;nothing received&quot;: the loop calls it again.</td>
+</tr>
+<tr>
+<td><code>SendToAsync(ReadOnlyMemory&lt;byte&gt; buffer, SocketAddress socketAddress, CancellationToken)</code></td>
+<td>Yes</td>
+<td>Send the whole buffer and return <code>buffer.Length</code>.</td>
+</tr>
+<tr>
+<td><code>Close()</code></td>
+<td>Yes</td>
+<td>Stop the transport. Called when the session stops.</td>
+</tr>
+<tr>
+<td><code>Dispose()</code></td>
+<td>Yes</td>
+<td>Release resources. Called after <code>Close()</code>.</td>
+</tr>
+<tr>
+<td><code>Update()</code></td>
+<td>Yes</td>
+<td>Optional (empty default implementation). Called from <code>BeginFrame()</code> on the game loop thread, once per frame. Use it for transports that must be polled on the main thread.</td>
+</tr>
+<tr>
+<td><code>ReceiveAsync(Memory&lt;byte&gt;, CancellationToken)</code></td>
+<td>No</td>
+<td>Not called by the current session code. <code>UdpSocket</code> and <code>SteamSocket</code> implement it.</td>
+</tr>
+<tr>
+<td><code>SendToAsync(ReadOnlyMemory&lt;byte&gt;, EndPoint, CancellationToken)</code></td>
+<td>No</td>
+<td>Same as above.</td>
+</tr>
+</tbody>
+</table>
+<h3 id="errors-and-cancellation">Errors and cancellation</h3>
+<p>The loops handle exceptions as follows:</p>
+<table>
+<thead>
+<tr>
+<th>Where</th>
+<th>Exception</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td>Receive / send</td>
+<td><code>OperationCanceledException</code>, <code>TaskCanceledException</code></td>
+<td>The loop stops normally (session shutdown).</td>
+</tr>
+<tr>
+<td>Receive / send</td>
+<td><code>SocketException</code> with a transient error (<code>ConnectionReset</code>, <code>HostUnreachable</code>, <code>MessageSize</code>, <code>WouldBlock</code>, ...)</td>
+<td>Logged as a warning; the loop continues.</td>
+</tr>
+<tr>
+<td>Receive</td>
+<td>Any other exception</td>
+<td>Logged as an error; <strong>the receive loop stops</strong>.</td>
+</tr>
+<tr>
+<td>Send</td>
+<td>Other <code>SocketException</code>, or <code>ObjectDisposedException</code></td>
+<td>Logged as an error; <strong>the send loop stops</strong>.</td>
+</tr>
+<tr>
+<td>Send</td>
+<td>Any other exception</td>
+<td>Logged as an error; that message is dropped and the loop continues.</td>
+</tr>
+</tbody>
+</table>
+<p>So <code>ReceiveFromAsync</code> must honor its <code>CancellationToken</code>: the session cancels it on shutdown. When the peer is
+unreachable, throw a <code>SocketException</code> with a transient error code, or return <code>0</code>. Do not throw an exception that would
+stop the receive loop.</p>
+<h2 id="registering-a-socket-factory">Registering a socket factory</h2>
+<p>Use <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithSocketFactory_"><code>WithSocketFactory</code></a> on the builder. It accepts an
+instance, a type with a parameterless constructor, or a delegate:</p>
+<pre><code class="lang-csharp">using System.Net;
+using Backdash;
+using Backdash.Network.Client;
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9000)
+    // bind the default UDP socket to a specific network interface
+    .WithSocketFactory((port, options) =&gt; new UdpSocket(IPAddress.Parse(&quot;192.168.0.10&quot;), port))
+    .WithPlayers(
+        NetcodePlayer.CreateLocal(),
+        NetcodePlayer.CreateRemote(IPAddress.Parse(&quot;192.168.0.20&quot;), 9000)
+    )
+    .Build();
+</code></pre>
+<pre><code class="lang-csharp">builder.WithSocketFactory(new MySocketFactory());
+builder.WithSocketFactory&lt;MySocketFactory&gt;();
+</code></pre>
+<p>All of them set <a class="xref" href="../api/Backdash.Options.ServicesConfig-1.html#Backdash_Options_ServicesConfig_1_PeerSocketFactory"><code>ServicesConfig&lt;TInput&gt;.PeerSocketFactory</code></a>,
+which you can also assign inside <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ConfigureServices_"><code>ConfigureServices</code></a>.
+If no factory is set, the session creates <code>new UdpSocket(port, options.UseIPv6)</code>.</p>
+<p>The factory receives the session's <a class="xref" href="../api/Backdash.Options.NetcodeOptions.html"><code>NetcodeOptions</code></a>, so it can read
+transport settings from <a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_Meta"><code>NetcodeOptions.Meta</code></a>:</p>
+<pre><code class="lang-csharp">builder
+    .Configure(options =&gt; options.Meta[&quot;relay-host&quot;] = &quot;relay.example.com&quot;)
+    .WithSocketFactory((port, options) =&gt;
+    {
+        var host = (string)options.Meta[&quot;relay-host&quot;];
+        return new MyRelaySocket(host, port);
+    });
+</code></pre>
+<div class="NOTE">
+<h5>Note</h5>
+<p>The <code>port</code> passed to the factory is <a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_LocalPort"><code>NetcodeOptions.LocalPort</code></a>
+after validation. It must be between <code>1</code> and <code>65535</code>. If you leave it at <code>0</code>, Backdash replaces it with a free
+<strong>UDP</strong> port of the local machine. Transports that use the port for something else (the Steam transport uses it as a
+channel number) should set it explicitly with <code>WithPort</code>.</p>
+</div>
+<h2 id="threading">Threading</h2>
+<p><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_UseBackgroundThreads"><code>NetcodeOptions.UseBackgroundThreads</code></a> (default <code>true</code>,
+set with <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithBackgroundThreads_"><code>WithBackgroundThreads</code></a>) controls how the
+send and receive loops are started:</p>
+<ul>
+<li><code>true</code>: they are started on the thread pool when you call <code>Start()</code>.</li>
+<li><code>false</code>: they are started from the thread that calls <code>Start()</code>. They are still asynchronous loops: after the first
+<code>await</code>, they continue on whatever thread completes your socket's tasks.</li>
+</ul>
+<p>In both cases, assume that:</p>
+<ul>
+<li><code>ReceiveFromAsync</code> and <code>SendToAsync</code> run <strong>off your game loop thread</strong>, and can run at the same time as each other.
+There is only one receive call and one send call in progress at a time.</li>
+<li><code>Update()</code> runs on the thread that calls <code>BeginFrame()</code>.</li>
+<li><a href="plugins.html">Plugin</a> hooks such as <code>OnFrameBegin</code> run on the game loop thread too.</li>
+</ul>
+<p>If your transport's API is not thread-safe, or must be polled from one thread, do the polling in <code>Update()</code> and give the
+data to <code>ReceiveFromAsync</code> through a thread-safe queue (for example a <code>System.Threading.Channels.Channel&lt;T&gt;</code>).</p>
+<h2 id="example-in-memory-transport">Example: in-memory transport</h2>
+<p>This transport delivers packets between sessions in the same process. It is useful for tests and for running several
+peers in one process. Peers use normal loopback <code>IPEndPoint</code>s, so you can create players with
+<a class="xref" href="../api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_CreateRemote_"><code>NetcodePlayer.CreateRemote(port)</code></a>.</p>
+<pre><code class="lang-csharp">using System.Collections.Concurrent;
+using System.Net;
+using System.Net.Sockets;
+using System.Threading.Channels;
+using Backdash.Network.Client;
+using Backdash.Options;
+
+public sealed class InMemoryNetwork : IPeerSocketFactory
+{
+    readonly ConcurrentDictionary&lt;int, Channel&lt;(byte[] Data, SocketAddress From)&gt;&gt; inboxes = new();
+
+    public IPeerSocket Create(int port, NetcodeOptions options) =&gt; new InMemorySocket(this, port);
+
+    internal Channel&lt;(byte[] Data, SocketAddress From)&gt; Inbox(int port) =&gt;
+        inboxes.GetOrAdd(port, _ =&gt; Channel.CreateUnbounded&lt;(byte[], SocketAddress)&gt;());
+
+    internal void Remove(int port) =&gt; inboxes.TryRemove(port, out _);
+}
+
+public sealed class InMemorySocket(InMemoryNetwork network, int port) : IPeerSocket
+{
+    readonly SocketAddress localAddress = new IPEndPoint(IPAddress.Loopback, port).Serialize();
+    readonly IPEndPoint anyEndPoint = new(IPAddress.Any, 0);
+
+    public int Port =&gt; port;
+    public AddressFamily AddressFamily =&gt; AddressFamily.InterNetwork;
+
+    public async ValueTask&lt;int&gt; ReceiveFromAsync(
+        Memory&lt;byte&gt; buffer, SocketAddress address, CancellationToken cancellationToken)
+    {
+        var (data, from) = await network.Inbox(port).Reader.ReadAsync(cancellationToken);
+        data.CopyTo(buffer);
+
+        // the sender address must have the same bytes as the peer's EndPoint.Serialize()
+        from.Buffer.Span[..from.Size].CopyTo(address.Buffer.Span);
+        address.Size = from.Size;
+        return data.Length;
+    }
+
+    public ValueTask&lt;int&gt; SendToAsync(
+        ReadOnlyMemory&lt;byte&gt; buffer, SocketAddress socketAddress, CancellationToken cancellationToken)
+    {
+        var target = (IPEndPoint)anyEndPoint.Create(socketAddress);
+        // copy: Backdash reuses the send buffer
+        network.Inbox(target.Port).Writer.TryWrite((buffer.ToArray(), localAddress));
+        return ValueTask.FromResult(buffer.Length);
+    }
+
+    public ValueTask&lt;int&gt; SendToAsync(
+        ReadOnlyMemory&lt;byte&gt; buffer, EndPoint remoteEndPoint, CancellationToken cancellationToken) =&gt;
+        SendToAsync(buffer, remoteEndPoint.Serialize(), cancellationToken);
+
+    public ValueTask&lt;SocketReceiveFromResult&gt; ReceiveAsync(
+        Memory&lt;byte&gt; buffer, CancellationToken cancellationToken) =&gt;
+        throw new NotSupportedException();
+
+    public void Close() =&gt; network.Remove(port);
+    public void Dispose() =&gt; Close();
+}
+</code></pre>
+<p>Two sessions sharing the same <code>InMemoryNetwork</code>:</p>
+<pre><code class="lang-csharp">InMemoryNetwork network = new();
+
+var session1 = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9000)
+    .WithSocketFactory(network)
+    .WithPlayers(NetcodePlayer.CreateLocal(), NetcodePlayer.CreateRemote(9001))
+    .Build();
+
+var session2 = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPort(9001)
+    .WithSocketFactory(network)
+    .WithPlayers(NetcodePlayer.CreateRemote(9000), NetcodePlayer.CreateLocal())
+    .Build();
+</code></pre>
+<h2 id="real-world-example-steamsocket">Real-world example: <code>SteamSocket</code></h2>
+<p><a href="https://github.com/Delta3-Studio/Backdash.Gns">Backdash.Gns</a> replaces UDP with Steam Networking Messages. It is a good
+reference for a transport that does not use IP addresses. Setup and usage are described in
+<a href="plugins.html#steam-networking-with-backdashgns">Plugins</a>. The main points of its transport:</p>
+<ul>
+<li><strong>Endpoint</strong>: <a href="https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/SteamEndPoint.cs"><code>SteamEndPoint</code></a>
+derives from <code>EndPoint</code>, returns <code>AddressFamily.Unspecified</code>, and its <code>Serialize()</code> copies the
+<code>SteamNetworkingIdentity</code> bytes into a <code>SocketAddress</code>. The identity bytes that are not in use are zeroed, because
+Backdash compares addresses byte by byte.</li>
+<li><strong>Receive address size</strong>: the extension method sets
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_ReceiveSocketAddressSize"><code>ReceiveSocketAddressSize</code></a> to the size of a
+<code>SteamNetworkingIdentity</code>, so received addresses compare equal to serialized endpoints.</li>
+<li><strong>Factory</strong>: <a href="https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/SteamSocketFactory.cs"><code>SteamSocketFactory</code></a>
+ignores the options and creates a <code>SteamSocket</code> with the port as the Steam <strong>channel</strong>. It throws if the Steam API is
+not initialized.</li>
+<li><strong>Send</strong>: <a href="https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/SteamSocket.cs"><code>SteamSocket.SendToAsync</code></a>
+reads the identity back from the <code>SocketAddress</code> bytes and calls <code>SendMessageToUser</code> with
+<code>UnreliableNoNagle | AutoRestartBrokenSession</code>. Transient failures (no connection yet, queue full, ...) return
+<code>buffer.Length</code> and count the packet as dropped, like a lost UDP datagram, so they don't fill the log. Other failures
+return a faulted task with <code>SteamEResultException</code> (that one message is logged and dropped).</li>
+<li><strong>Receive</strong>: Steam has no awaitable receive, so <code>ReceiveFromAsync</code> polls <code>ReceiveMessagesOnChannel</code>. It spins for a
+few iterations, then waits on a <code>SemaphoreSlim</code> that is released by <code>Update()</code> (once per frame) or times out after a
+short poll interval. This avoids busy-waiting on a thread-pool thread. Messages larger than the buffer are dropped
+instead of throwing, because an exception would stop the receive loop (see <a href="#errors-and-cancellation">Errors and cancellation</a>).
+It copies the payload into the buffer, writes the sender's identity into the <code>SocketAddress</code>, and releases the Steam
+message.</li>
+<li><strong>Other members</strong>: <code>ReceiveAsync</code> returns a <code>SteamEndPoint</code>, <code>SendToAsync(EndPoint)</code> accepts a <code>SteamEndPoint</code>.
+After <code>Close()</code>, sends fail with <code>ObjectDisposedException</code>, which stops the send loop.</li>
+<li><strong>Lifecycle</strong>: work that does not belong in the socket (accepting and closing Steam message sessions per peer) is in
+<code>SteamSessionPlugin</code>, a <a href="plugins.html">plugin</a> registered together with the factory.</li>
+</ul>
+<h2 id="default-udp-settings">Default UDP settings</h2>
+<p>When you keep the default transport, these options affect it:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_LocalPort"><code>NetcodeOptions.LocalPort</code></a> / <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithPort_"><code>WithPort</code></a></td>
+<td>free port</td>
+<td>UDP port to bind.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_UseIPv6"><code>NetcodeOptions.UseIPv6</code></a> / <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithIPv6_"><code>WithIPv6</code></a></td>
+<td><code>false</code></td>
+<td>Bind to <code>IPAddress.IPv6Any</code> instead of <code>IPAddress.Any</code>.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_UdpPacketBufferSize"><code>ProtocolOptions.UdpPacketBufferSize</code></a></td>
+<td><code>4096</code></td>
+<td>Size of the send and receive buffers.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_MaxPackageQueue"><code>ProtocolOptions.MaxPackageQueue</code></a></td>
+<td><code>64</code></td>
+<td>Outgoing queue length. When it is full, the oldest message is dropped.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_ReceiveSocketAddressSize"><code>ProtocolOptions.ReceiveSocketAddressSize</code></a></td>
+<td><code>0</code> (maximum for the address family)</td>
+<td>Size of the receive <code>SocketAddress</code>.</td>
+</tr>
+</tbody>
+</table>
+<p><a class="xref" href="../api/Backdash.Network.Client.UdpSocket.html"><code>UdpSocket</code></a> is public. Its constructors accept an <code>IPEndPoint</code>, an
+<code>IPAddress</code> and port, a port and IPv6 flag, or a host name and port. Use them from a factory delegate to customize
+binding without writing a new transport. It creates a non-blocking socket with <code>ReuseAddress</code> enabled. On Windows, it
+also ignores ICMP &quot;port unreachable&quot; resets, so that one unreachable peer does not break the receive loop.</p>
+<h2 id="see-also">See also</h2>
+<ul>
+<li><a href="plugins.html">Plugins</a>: session lifecycle hooks and the Steam integration.</li>
+<li><a href="configuration.html">Configuration</a>: all builder and <code>ServicesConfig</code> options.</li>
+<li><a href="network_testing.html">Network Testing</a>: simulating network conditions.</li>
+<li><a href="troubleshooting.html">Troubleshooting</a></li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/custom_transport.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
