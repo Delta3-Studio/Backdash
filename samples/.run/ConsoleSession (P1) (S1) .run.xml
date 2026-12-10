@@ -1,8 +1,8 @@
-﻿<component name="ProjectRunConfigurationManager">
+<component name="ProjectRunConfigurationManager">
   <configuration default="false" name="ConsoleSession (P1) (S1) " type="DotNetProject" factoryName=".NET Project">
-    <option name="EXE_PATH" value="$PROJECT_DIR$/ConsoleGame/bin/Debug/net8.0/ConsoleGame.exe" />
+    <option name="EXE_PATH" value="$PROJECT_DIR$/ConsoleGame/bin/Debug/net10.0/ConsoleGame.exe" />
     <option name="PROGRAM_PARAMETERS" value="9000 2 play local 127.0.0.1:9001 s:127.0.0.1:9100 " />
-    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/ConsoleGame/bin/Debug/net8.0" />
+    <option name="WORKING_DIRECTORY" value="$PROJECT_DIR$/ConsoleGame/bin/Debug/net10.0" />
     <option name="PASS_PARENT_ENVS" value="1" />
     <option name="USE_EXTERNAL_CONSOLE" value="1" />
     <option name="ENV_FILE_PATHS" value="" />
@@ -17,7 +17,7 @@
     <option name="PROJECT_ARGUMENTS_TRACKING" value="1" />
     <option name="PROJECT_WORKING_DIRECTORY_TRACKING" value="1" />
     <option name="PROJECT_KIND" value="DotNetCore" />
-    <option name="PROJECT_TFM" value="net8.0" />
+    <option name="PROJECT_TFM" value="net10.0" />
     <method v="2">
       <option name="Build" />
     </method>

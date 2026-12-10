@@ -1,6 +1,6 @@
 #!/bin/bash
 dotnet build -c Release "$(dirname "$0")/../.."
-pushd "$(dirname "$0")/../../bin/Release/net8.0" || exit
+pushd "$(dirname "$0")/../../bin/Release/net10.0" || exit
 rm ./*.log
 rm ./logs/*.log
 dotnet SpaceWar.dll 9000 4 local 127.0.0.1:9001 127.0.0.1:9002 127.0.0.1:9003 s:127.0.0.1:9100 &
