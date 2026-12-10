@@ -1,4 +1,4 @@
-﻿## Developer Guide
+## Developer Guide
 
 ### Installing
 
@@ -50,19 +50,18 @@ to [Backdash](https://github.com/Delta3-Studio/Backdash).
 
 For a detailed description of the
 [Backdash](https://github.com/Delta3-Studio/Backdash) API, please see
-the [API Reference Docs](https://delta3-studio.github.io/Backdash/api/Backdash.html).
+the [API Reference Docs](xref:Backdash).
 
 ### Interfacing with [Backdash](https://github.com/Delta3-Studio/Backdash)
 
 [Backdash](https://github.com/Delta3-Studio/Backdash) is designed to be easy to interface with new and existing game
 engines. It handles most of the implementation of handling rollbacks by calling out to your application via
-the [`INetcodeSessionHandler`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSessionHandler-1.html)
+the [`INetcodeSessionHandler`](xref:Backdash.INetcodeSessionHandler)
 hooks.
 
-### Creating the [
-`INetcodeSession`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-2.html) Object
+### Creating the [`INetcodeSession`](xref:Backdash.INetcodeSession%601) Object
 
-The [`INetcodeSession<TInput>`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-2.html) object is
+The [`INetcodeSession<TInput>`](xref:Backdash.INetcodeSession%601) object is
 your interface to the [Backdash](https://github.com/Delta3-Studio/Backdash) framework.
 
 Create one with the `RollbackNetcode.WithInputType` builder:
@@ -107,7 +106,7 @@ var session = RollbackNetcode
 > `RollbackNetcode.WithInputType(t => t.Integer<uint>())`
 
 The session builder can be used to configure the session by setting [
-`NetcodeOptions`](https://delta3-studio.github.io/Backdash/api/Backdash.NetcodeOptions.html):
+`NetcodeOptions`](xref:Backdash.Options.NetcodeOptions):
 
 - passing an instance to `.WithOptions(..)`
 - using a delegate function on `.Configure(options => {})`
@@ -115,7 +114,6 @@ The session builder can be used to configure the session by setting [
 
 ```csharp
 using Backdash;
-using Backdash.Core;
 
 var session = RollbackNetcode
     .WithInputType<MyGameInput>()
@@ -151,15 +149,15 @@ recent input exchange, and checks state consistency every second. Set `Consisten
 disable periodic consistency checks. `MaxPendingInputs` limits queued local inputs; when full, adding input can return
 `ResultCode.InputDropped`. `MaxPackageQueue` bounds outgoing UDP messages and drops the oldest queued message when it
 fills. Use the [
-`ProtocolOptions` API reference](https://delta3-studio.github.io/Backdash/api/Backdash.Options.ProtocolOptions.html)
+`ProtocolOptions` API reference](xref:Backdash.Options.ProtocolOptions)
 for the complete list of settings.
 
 You should also define an implementation of
-the [`INetcodeSessionHandler`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSessionHandler-1.html)
+the [`INetcodeSessionHandler`](xref:Backdash.INetcodeSessionHandler)
 filled in with your game's callback functions for managing game state.
 
 ```csharp
-using Backdash.Data;
+using Backdash;
 using Backdash.Serialization;
 
 public class MySessionHandler : INetcodeSessionHandler
@@ -180,10 +178,10 @@ And then, set it into the session:
 session.SetHandler(new MySessionHandler());
 ```
 
-The [`INetcodeSession`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-2.html) object should only
+The [`INetcodeSession`](xref:Backdash.INetcodeSession%601) object should only
 be used for a single game session. If you need to connect to another opponent, you must close the existing session
 object using
-[`.Dispose`](https://learn.microsoft.com/pt-br/dotnet/api/system.idisposable.dispose?view=net-8.0) method first, and
+[`.Dispose`](https://learn.microsoft.com/en-us/dotnet/api/system.idisposable.dispose) method first, and
 then start a new one:
 
 ```csharp
@@ -193,9 +191,9 @@ session.Dispose();
 
 ### Setting Players
 
-When you created the [`INetcodeSession`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-2.html),
+When you created the [`INetcodeSession`](xref:Backdash.INetcodeSession%601),
 you didn't specify any information about the players participating in the game.
-To do so, add a [`NetcodePlayer`](https://delta3-studio.github.io/Backdash/api/Backdash.NetcodePlayer.html) for each
+To do so, add a [`NetcodePlayer`](xref:Backdash.NetcodePlayer) for each
 player with `AddPlayer`, or provide the players to the builder with `WithPlayers`. The following example shows a
 2-player remote session:
 
@@ -233,13 +231,13 @@ result = session.AddPlayer(player2);
 // ...
 ```
 
-Every instance of [`NetcodePlayer`](https://delta3.studio/Backdash/api/Backdash.NetcodePlayer) will have an unique [**
-`Guid` Id**](https://delta3.studio/Backdash/api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_Id) _(It can be set
+Every instance of [`NetcodePlayer`](xref:Backdash.NetcodePlayer) will have an unique [**
+`Guid` Id**](xref:Backdash.NetcodePlayer.Id) _(It can be set
 when you are instantiating the player)_
 
-When a [`NetcodePlayer`](https://delta3.studio/Backdash/api/Backdash.NetcodePlayer) is added to a session, it will
-receive a unique [`Index`](https://delta3.studio/Backdash/api/Backdash.NetcodePlayer#Backdash_NetcodePlayer_Index) and [
-`Number`](https://delta3.studio/Backdash/api/Backdash.NetcodePlayer#Backdash_NetcodePlayer_Number)
+When a [`NetcodePlayer`](xref:Backdash.NetcodePlayer) is added to a session, it will
+receive a unique [`Index`](xref:Backdash.NetcodePlayer.Index) and [
+`Number`](xref:Backdash.NetcodePlayer.Number)
 
 `CustomId` is an application-defined identifier you can use to look up a player. It does not change Backdash's
 session-assigned `Index` or `Number`.
@@ -288,7 +286,7 @@ public sealed class SessionPlayer : NetcodePlayer
 ### Starting session
 
 After setting up the players, you must call the
-session [.Start ()](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-2.html#Backdash_INetcodeSession_2_Start_System_Threading_CancellationToken_)
+session [.Start ()](xref:Backdash.INetcodeSession.Start*)
 method. This will start all the background work, like the socket receiver, input queue, peer synchronization, etc.
 
 ```csharp
@@ -298,15 +296,15 @@ session.Start();
 ### Synchronizing Local and Remote Inputs
 
 Input synchronization happens on
-the [session](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-1.html) at the top of each game
+the [session](xref:Backdash.INetcodeSession%601) at the top of each game
 frame.
 This is done by
-calling [`AddLocalInput`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-2.html)
+calling [`AddLocalInput`](xref:Backdash.INetcodeSession%601.AddLocalInput*)
 for each local player
 and [
-`SynchronizeInputs`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_SynchronizeInputs)
+`SynchronizeInputs`](xref:Backdash.INetcodeSession%601.SynchronizeInputs*)
 to collect the inputs for all players. Check the return value of `SynchronizeInputs`. If it is not
-[`ResultCode.Ok`](https://delta3-studio.github.io/Backdash/api/Backdash.ResultCode.html), do not advance the game state.
+[`ResultCode.Ok`](xref:Backdash.ResultCode), do not advance the game state.
 For a remote session, this can happen when Backdash reaches its prediction limit while waiting for remote input.
 
 After synchronizing, read one player's value from `CurrentInputs[index]`, or copy all values into a caller-provided
@@ -346,7 +344,7 @@ if (result is ResultCode.Ok)
 }
 ```
 
-Call [`SynchronizeInputs`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-2.html) every frame,
+Call [`SynchronizeInputs`](xref:Backdash.INetcodeSession%601.SynchronizeInputs*) every frame,
 including during a rollback. Advance the game with synchronized inputs, not directly with newly read controller values.
 During rollback, Backdash replays the inputs associated with the resimulated frames. If you configure an input delay,
 newly submitted local input is applied to a later frame.
@@ -354,17 +352,17 @@ newly submitted local input is applied to a later frame.
 ### Implementing your `save` and `load` state handlers
 
 [Backdash](https://github.com/Delta3-Studio/Backdash) will call the [
-`LoadState`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSessionHandler-1.html#Backdash_INetcodeSessionHandler_1_LoadState_Backdash_Data_Frame___0__)
+`LoadState`](xref:Backdash.INetcodeSessionHandler.LoadState*)
 and [
-`SaveState`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSessionHandler-1.html#Backdash_INetcodeSessionHandler_1_SaveState_Backdash_Data_Frame___0__)
+`SaveState`](xref:Backdash.INetcodeSessionHandler.SaveState*)
 callbacks to periodically _save_ and _restore_ the state of your game.
 
 The [
-`SaveState`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSessionHandler-1.html#Backdash_INetcodeSessionHandler_1_SaveState_Backdash_Data_Frame___0__)
+`SaveState`](xref:Backdash.INetcodeSessionHandler.SaveState*)
 callback receives a `BinaryBufferWriter`. Write each game-state member to it.
 
 The [
-`LoadState`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSessionHandler-1.html#Backdash_INetcodeSessionHandler_1_LoadState_Backdash_Data_Frame___0__)
+`LoadState`](xref:Backdash.INetcodeSessionHandler.LoadState*)
 function should restore the game state from a previously saved binary buffer using the `BinaryBufferReader`, reading
 each member.
 
@@ -375,7 +373,7 @@ For example:
 
 ```csharp
 using System.Numerics;
-using Backdash.Data;
+using Backdash;
 using Backdash.Serialization;
 using Backdash.Serialization.Numerics;
 
@@ -416,7 +414,7 @@ representation. The default implementation is [Fletcher 32](http://en.wikipedia.
 algorithm by the class `Fletcher32ChecksumProvider`.
 
 You can also use your own checksum algorithm; for this, just implement the interface [
-`IChecksumProvider`](https://delta3-studio.github.io/Backdash/api/Backdash.Sync.State.IChecksumProvider-1.html).
+`IChecksumProvider`](xref:Backdash.Synchronizing.State.IChecksumProvider).
 
 ### Custom State Serializer
 
@@ -427,7 +425,7 @@ Example for [MemoryPack](https://github.com/Cysharp/MemoryPack);
 
 ```csharp
 using System.Numerics;
-using Backdash.Data;
+using Backdash;
 using Backdash.Serialization;
 using MemoryPack;
 
@@ -460,10 +458,9 @@ public class MySessionHandler : INetcodeSessionHandler
 
 ### Advance Frame Callback
 
-This callback is called when a rollback occurs, just after
-the [
-`SaveState`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSessionHandler-1.html#Backdash_INetcodeSessionHandler_1_SaveState_Backdash_Data_Frame___0__)
-here, you must synchronize inputs and advance the state.
+This callback is called during a rollback, once for each frame that must be re-simulated, after the
+[`LoadState`](xref:Backdash.INetcodeSessionHandler.LoadState*) of the first one. Here, you must synchronize inputs and
+advance the state.
 
 Usually something like:
 
@@ -481,11 +478,11 @@ public void AdvanceFrame()
 ### Remaining Callbacks
 
 There are other callbacks in
-the [`INetcodeSessionHandler`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSessionHandler-1.html) for
+the [`INetcodeSessionHandler`](xref:Backdash.INetcodeSessionHandler) for
 connection starting/closing the session, peer events, etc.
 
 Check the
-**[API Docs for more information](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSessionHandler-1.html)**.
+**[API Docs for more information](xref:Backdash.INetcodeSessionHandler)**.
 
 ### Frame Lifecycle
 
@@ -493,10 +490,10 @@ We're almost done. The last step is notify [Backdash](https://github.com/Delta3-
 starts and every time the **game state** finishes advancing by one frame.
 
 Just call [
-`BeginFrame`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_BeginFrame)
+`BeginFrame`](xref:Backdash.INetcodeSession.BeginFrame*)
 method in the session at the beginning of each frame
 and [
-`AdvanceFrame`](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_AdvanceFrame)
+`AdvanceFrame`](xref:Backdash.INetcodeSession.AdvanceFrame*)
 after you've finished one frame **but before you've started the next**.
 
 So, the code for each frame should be something close to:
@@ -521,6 +518,105 @@ public void Update(){
     session.AdvanceFrame();
 }
 ```
+
+## Confirmed Inputs and Replays
+
+A frame's inputs are **confirmed** once the session has the real input of every player for that frame, so a rollback
+can no longer change them. Saving the confirmed inputs of a session is enough to replay it later, because the game
+simulation is deterministic.
+
+### Saving the input history
+
+Enable the in-memory history with
+[`SaveConfirmedInputHistory`](xref:Backdash.Options.NetcodeOptions) or the builder:
+
+```csharp
+var session = RollbackNetcode
+    .WithInputType<MyGameInput>()
+    .WithConfirmedInputHistory() // or .WithConfirmedInputHistory(initialCapacity: 18_000)
+    .ForRemote()
+    .Build();
+```
+
+`ConfirmedInputHistoryCapacity` sets how many frames are pre-allocated (defaults to `3600`, one minute at 60 fps). The
+list still grows past it.
+
+> [!NOTE]
+> The input history is only supported by **remote** and **local** sessions.
+
+Read the saved inputs with `GetSavedInputs()`. It returns `null` when the history is disabled:
+
+```csharp
+if (session.GetSavedInputs() is { } savedInputs)
+{
+    Console.WriteLine($"Confirmed frames: {savedInputs.Count}");
+
+    // all inputs serialized and compressed with Deflate
+    byte[] replayBytes = savedInputs.GetCompressedInputs();
+    File.WriteAllBytes("match.inputs", replayBytes);
+}
+```
+
+The history keeps every confirmed frame since the session started. Call `savedInputs.Clear()` to discard it when only
+recent inputs matter, so it does not grow for the whole session. A cleared history no longer starts at frame `0`, so
+it can only be replayed from a game state that matches the frame where it restarts.
+
+> [!WARNING]
+> The history is updated by the session during `BeginFrame`/`AdvanceFrame`. Read it from the game loop thread, or copy
+> it first, as it is not thread-safe.
+
+### Replaying a session
+
+A replay session simulates the saved inputs, starting from frame `0`:
+
+```csharp
+var replay = RollbackNetcode
+    .WithInputType<MyGameInput>()
+    .WithPlayerCount(2) // same number of players of the recorded session
+    .ForReplay(options => options.WithInputsFile("match.inputs"))
+    .Build();
+```
+
+Use the same input type, input serializer and endianness that recorded the inputs. The replay can be controlled with
+`session.ReplayController`, e.g. to pause or to play backwards.
+
+### Custom input listener
+
+To handle confirmed inputs yourself (e.g. streaming them to a file or server), implement
+[`IInputListener<TInput>`](xref:Backdash.Synchronizing.Input.Confirmed.IInputListener%601)
+and set it with `WithInputListener`:
+
+```csharp
+using Backdash;
+using Backdash.Synchronizing.Input.Confirmed;
+
+public sealed class MyInputListener : IInputListener<MyGameInput>
+{
+    public void OnSessionStart(InputContext<MyGameInput> context) { /* ... */ }
+
+    public void OnConfirmed(in Frame frame, in ConfirmedInputs<MyGameInput> inputs)
+    {
+        // inputs.Inputs[..inputs.Count] holds one input per player
+    }
+
+    public void OnSessionClose() { /* ... */ }
+    public void Dispose() { /* ... */ }
+}
+
+var session = RollbackNetcode
+    .WithInputType<MyGameInput>()
+    .WithInputListener(new MyInputListener())
+    .ForRemote()
+    .Build();
+```
+
+The listener works together with the input history: both receive every confirmed frame. Be aware of how each session
+type calls it:
+
+- **Remote:** frames are sent in order, only once they are confirmed by all peers. A disconnected player's input is
+  `default` from the frame of the disconnection on, the same value seen by the game simulation.
+- **Local:** every frame is sent on `AdvanceFrame`. After a `LoadFrame`, the frames from the loaded one onwards are
+  simulated and sent again.
 
 ## Input Type Encoding
 
@@ -570,7 +666,7 @@ by [Backdash](https://github.com/Delta3-Studio/Backdash).
 
 If you need a custom input layout or explicit endianness handling, implement
 an [
-`IBinarySerializer<TInput>`](https://delta3-studio.github.io/Backdash/api/Backdash.Serialization.IBinarySerializer-1.html)
+`IBinarySerializer<TInput>`](xref:Backdash.Serialization.IBinarySerializer%601)
 for your input type.
 
 Every peer must use a compatible input format and endianness so that the same input bytes decode to the same value.

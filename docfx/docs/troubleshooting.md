@@ -59,7 +59,7 @@ Many games use random numbers when computing the next game state. The random seq
 and repeat correctly after loading an earlier frame. Prefer Backdash's session random generator. If you use your own
 generator, save and restore its state along with the game state.
 
-Luckily, *Backdash* already gives you a deterministic random number generator in the [`INetcodeSession<>`](https://delta3.studio/Backdash/api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_Random) class:
+Luckily, *Backdash* already gives you a deterministic random number generator in the [`INetcodeSession<>`](xref:Backdash.INetcodeSession%601.Random) class:
 
 ```csharp
 session.Random.NextInt();
@@ -78,10 +78,10 @@ screen, or the attenuation of audio samples_).
 
 > [!TIP]
 > We provide an implementation of a
-_[Deterministic Random](https://delta3-studio.github.io/Backdash/api/Backdash.Synchronizing.Random.IDeterministicRandom.html)_
+_[Deterministic Random](xref:Backdash.Synchronizing.Random.IDeterministicRandom%601)_
 > out of the box
 > which can be accessed directly from the
-_[Rollback Session](https://delta3-studio.github.io/Backdash/api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_Random)_
+_[Rollback Session](xref:Backdash.INetcodeSession%601.Random)_
 
 ## Beware of Dangling References
 
@@ -98,9 +98,6 @@ are examples of this behavior. You need to track down all these locations and co
 a form that can be saved. For example, compare:
 
 ```csharp
-using Backdash.Data;
-using Backdash.Serialization;
-
 // This will totally get you into trouble.
 public record MyGameState
 {
@@ -113,6 +110,9 @@ public record MyGameState
 To:
 
 ```csharp
+using Backdash;
+using Backdash.Serialization;
+
 // If you must, this is better
 public static class GlobalState
 {
@@ -261,7 +261,7 @@ sealed class DiffPlexDesyncHandler : IStateDesyncHandler
 
 This document describes the most basic features of [Backdash](https://github.com/Delta3-Studio/Backdash).
 To learn more, I recommend starting with reading
-the [API Docs](https://delta3-studio.github.io/Backdash/docs/introduction.html) and exploring
+the [API Docs](xref:Backdash) and exploring
 the [examples](https://github.com/Delta3-Studio/Backdash/tree/master/samples).
 
 Good luck!

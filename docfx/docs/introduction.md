@@ -15,8 +15,8 @@ support .NET languages such as [C#](https://dotnet.microsoft.com/en-us/languages
 GGPO's native C++ library.
 
 Backdash also provides configurable session options and extension points through
-[`NetcodeOptions`](https://delta3-studio.github.io/Backdash/api/Backdash.NetcodeOptions.html) and
-[`SessionServices`](https://delta3-studio.github.io/Backdash/api/Backdash.SessionServices-2.html).
+[`NetcodeOptions`](xref:Backdash.Options.NetcodeOptions) and
+[`ServicesConfig`](xref:Backdash.Options.ServicesConfig%601).
 
 > [!NOTE]
 > Backdash currently targets .NET 10. Unity 6's documented API compatibility profiles target .NET Standard 2.1 or
