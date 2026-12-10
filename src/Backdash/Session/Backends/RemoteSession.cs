@@ -166,6 +166,7 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
 
     void DisposeInternal()
     {
+        plugins.Dispose();
         logger.Dispose();
         jobManager.Dispose();
         networkEventQueue.Dispose();
@@ -494,7 +495,24 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
             return false;
         }
 
-        endpoints[player.Index]?.GetNetworkStats(ref info);
+        if (player.IsSpectator())
+        {
+            if (!OwnsSpectatorSlot(player))
+            {
+                info.Valid = false;
+                return false;
+            }
+
+            spectators[player.Index].GetNetworkStats(ref info);
+        }
+        else if (endpoints[player.Index] is { } endpoint)
+            endpoint.GetNetworkStats(ref info);
+        else
+        {
+            info.Valid = false;
+            return false;
+        }
+
         info.Valid = true;
         return true;
     }
@@ -882,6 +900,21 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
     {
         var player = evt.Player;
         logger.Write(LogLevel.Trace, $"Session event: {evt} from {player}");
+
+        if (player.Type is PlayerType.Remote)
+        {
+            // the disconnection was already reported: ignore the events of closing its connection
+            if (localConnections[player].Disconnected)
+                return;
+
+            // reported by DisconnectPlayerQueue, after the simulation is adjusted
+            if (evt.Type is PeerEvent.Disconnected)
+            {
+                DisconnectPlayer(player);
+                return;
+            }
+        }
+
         callbacks.OnPeerEvent(player, in evt.EventInfo);
         switch (evt.Type)
         {
@@ -896,9 +929,6 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
                 {
                     case PlayerType.Spectator:
                         RemoveSpectator(player);
-                        break;
-                    case PlayerType.Remote:
-                        DisconnectPlayer(player);
                         break;
                 }
 

@@ -90,7 +90,7 @@ sealed class LocalSession<TInput> : INetcodeSession<TInput> where TInput : unman
     public void Dispose()
     {
         DisposeInternal();
-        tsc.TrySetCanceled();
+        tsc.TrySetResult();
     }
 
     public async ValueTask DisposeAsync()
@@ -135,8 +135,7 @@ sealed class LocalSession<TInput> : INetcodeSession<TInput> where TInput : unman
 
     public async ValueTask WaitUntilFinish(CancellationToken stoppingToken = default)
     {
-        // ReSharper disable once MethodSupportsCancellation
-        tsc.TrySetCanceled(stoppingToken);
+        tsc.TrySetResult();
         await backGroundJobTask.WaitAsync(stoppingToken).ConfigureAwait(false);
     }
 
@@ -284,6 +283,8 @@ sealed class LocalSession<TInput> : INetcodeSession<TInput> where TInput : unman
 
     public void LoadSnapshot(StateSnapshot snapshot)
     {
+        // intentionally rewrites the caller's snapshot frame: a snapshot from the "future" is moved into the past,
+        // so reloading the same snapshot later always rewinds to the same (already loaded) frame
         if (snapshot.Frame > CurrentFrame || snapshot.Frame < Frame.Zero)
             snapshot.Frame = Frame.Max(CurrentFrame.Previous(), Frame.Zero);
 

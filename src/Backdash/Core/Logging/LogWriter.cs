@@ -156,7 +156,7 @@ public sealed class FileTextLogWriter(string? fileName = null, bool append = tru
 
         fileName = fileName
             .Replace("{{proc_id}}", Environment.ProcessId.ToString())
-            .Replace("{{timestamp}}", $"{DateTime.UtcNow:yyyyMMddhhmmss}");
+            .Replace("{{timestamp}}", $"{DateTime.UtcNow:yyyyMMddHHmmss}");
 
         return new(fileName, append)
         {

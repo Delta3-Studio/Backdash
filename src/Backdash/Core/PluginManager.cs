@@ -56,8 +56,27 @@ sealed class PluginManager(
         }
     }
 
-    public void OnFrameBegin(INetcodeSession session, bool isSynchronizing) =>
-        plugin?.OnFrameBegin(session, isSynchronizing);
+    public void OnFrameBegin(INetcodeSession session, bool isSynchronizing)
+    {
+        try
+        {
+            plugin?.OnFrameBegin(session, isSynchronizing);
+        }
+        catch (Exception e)
+        {
+            logger.Write(LogLevel.Error, $"plugin frame begin error: {e}");
+        }
+    }
 
-    public void Dispose() => plugin?.Dispose();
+    public void Dispose()
+    {
+        try
+        {
+            plugin?.Dispose();
+        }
+        catch (Exception e)
+        {
+            logger.Write(LogLevel.Error, $"plugin dispose error: {e}");
+        }
+    }
 }

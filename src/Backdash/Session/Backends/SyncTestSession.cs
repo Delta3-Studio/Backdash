@@ -51,7 +51,6 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
     readonly bool logStateOnDesync;
 
     INetcodeSessionHandler callbacks;
-    bool inRollback;
     bool running;
     Task backGroundJobTask = Task.CompletedTask;
     Frame lastVerified = Frame.Zero;
@@ -62,6 +61,8 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
     }.ToFrozenSet();
 
     readonly NetcodeOptions options;
+
+    public bool IsInRollback { get; private set; }
 
     public SyncTestSession(
         SyncTestOptions<TInput> syncTestOptions,
@@ -141,7 +142,6 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
     public Endianness InputSerializationEndianness => options.Protocol.NetworkSerializationEndianness;
     public ReadOnlySpan<SynchronizedInput<TInput>> CurrentSynchronizedInputs => syncInputBuffer;
     public ReadOnlySpan<TInput> CurrentInputs => inputBuffer;
-    public bool IsInRollback => synchronizer.InRollback;
     public SavedState GetSavedState() => synchronizer.Store.Last();
     public SavedState? GetSavedState(Frame frame) => synchronizer.Store.Get(frame);
 
@@ -165,8 +165,7 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
 
     public async ValueTask WaitUntilFinish(CancellationToken stoppingToken = default)
     {
-        // ReSharper disable once MethodSupportsCancellation
-        tsc.TrySetCanceled(stoppingToken);
+        tsc.TrySetResult();
         await backGroundJobTask.WaitAsync(stoppingToken).ConfigureAwait(false);
     }
 
@@ -275,12 +274,12 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
 
     public ResultCode SynchronizeInputs()
     {
-        if (synchronizer.CurrentFrame.Number is 0 && !inRollback)
+        if (synchronizer.CurrentFrame.Number is 0 && !IsInRollback)
             synchronizer.SaveCurrentFrame();
 
         foreach (var (player, input) in addedPlayers)
         {
-            if (inRollback && savedFrames.Count > 0)
+            if (IsInRollback && savedFrames.Count > 0)
                 input.Last = savedFrames.Peek().GetInput(player);
             else
                 input.Last = input.Current;
@@ -306,16 +305,29 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
     public void LoadSnapshot(StateSnapshot snapshot)
     {
         if (snapshot.State is []) return;
-        var frame = CurrentFrame;
 
-        if (snapshot.Frame.Number > 0)
-        {
-            frame = snapshot.Frame;
-            synchronizer.Store.Seek(frame);
-        }
+        // intentionally rewrites the caller's snapshot frame (same as LocalSession):
+        // a snapshot from the "future" is moved into the past
+        if (snapshot.Frame > CurrentFrame || snapshot.Frame < Frame.Zero)
+            snapshot.Frame = Frame.Max(CurrentFrame.Previous(), Frame.Zero);
+
+        var frame = snapshot.Frame;
+
+        // the snapshot becomes the only saved state, so the next check rolls back to it
+        var store = synchronizer.Store;
+        store.Clear();
+        ref var state = ref store.Next();
+        state.Frame = frame;
+        state.Checksum = snapshot.Checksum;
+        state.GameState.Write(snapshot.State);
+        store.Advance();
 
         synchronizer.ApplyState(frame, snapshot.State);
-        savedFrames.Clear();
+
+        while (savedFrames.TryDequeue(out var saved))
+            ArrayPool<byte>.Shared.Return(saved.State);
+
+        lastVerified = frame;
     }
 
     public void AdvanceFrame()
@@ -333,7 +345,7 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
             lastInputs.Data.Inputs[player.Index] = input.Last.Data;
         }
 
-        if (inRollback) return;
+        if (IsInRollback) return;
 
         // Hold onto the current frame in our queue of saved states.
         // We'll need the checksum later to verify that our replay of the same frame got the same results.
@@ -357,7 +369,7 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         // Load the last verified frame and set the rollback flag to true.
         synchronizer.LoadFrame(lastVerified);
 
-        inRollback = true;
+        IsInRollback = true;
         callbacks.BeginRollback(CurrentFrame);
         while (savedFrames.Count > 0)
         {
@@ -390,7 +402,7 @@ sealed class SyncTestSession<TInput> : INetcodeSession<TInput>
         }
 
         lastVerified = frame;
-        inRollback = false;
+        IsInRollback = false;
         callbacks.EndRollback(CurrentFrame);
     }
 

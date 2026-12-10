@@ -139,6 +139,7 @@ sealed class SpectatorSession<TInput> : INetcodeSession<TInput> where TInput : u
 
     void DisposeInternal()
     {
+        plugins.Dispose();
         logger.Dispose();
         networkEventQueue.Dispose();
         hostInputQueue.Dispose();

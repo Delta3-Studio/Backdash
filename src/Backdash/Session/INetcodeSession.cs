@@ -186,6 +186,10 @@ public interface INetcodeSession : INetcodeSessionInfo, IDisposable, IAsyncDispo
     /// <summary>
     ///     Load a state <paramref name="snapshot" /> into the session.
     /// </summary>
+    /// <remarks>
+    ///     The session may adjust <see cref="StateSnapshot.Frame"/> to the frame actually loaded
+    ///     (e.g. a snapshot ahead of the current frame is moved to the past).
+    /// </remarks>
     void LoadSnapshot(StateSnapshot snapshot);
 
     /// <summary>

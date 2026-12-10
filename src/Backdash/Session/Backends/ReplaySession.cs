@@ -134,6 +134,8 @@ sealed class ReplaySession<TInput> : INetcodeSession<TInput> where TInput : unma
         if (ReplayController.IsPaused)
             return;
 
+        var wasCompleted = CurrentFrame >= inputList.Count;
+
         if (ReplayController.IsBackward)
         {
             LoadFrame(CurrentFrame.Previous());
@@ -144,7 +146,7 @@ sealed class ReplaySession<TInput> : INetcodeSession<TInput> where TInput : unma
             SaveCurrentFrame();
         }
 
-        if (CurrentFrame >= inputList.Count)
+        if (!wasCompleted && CurrentFrame >= inputList.Count)
             callbacks.OnReplayCompleted();
 
         CurrentFrame = Frame.Clamp(CurrentFrame, 0, inputList.Count);
@@ -259,8 +261,12 @@ sealed class ReplaySession<TInput> : INetcodeSession<TInput> where TInput : unma
 
     public void LoadSnapshot(StateSnapshot snapshot)
     {
-        if (snapshot.Frame.Number >= 0)
-            CurrentFrame = snapshot.Frame;
+        // intentionally rewrites the caller's snapshot frame (same as LocalSession):
+        // a snapshot from the "future" is moved into the past
+        if (snapshot.Frame > CurrentFrame || snapshot.Frame < Frame.Zero)
+            snapshot.Frame = Frame.Max(CurrentFrame.Previous(), Frame.Zero);
+
+        CurrentFrame = snapshot.Frame;
 
         var offset = 0;
         BinaryBufferReader reader = new(snapshot.State, ref offset, numberSerializer);
