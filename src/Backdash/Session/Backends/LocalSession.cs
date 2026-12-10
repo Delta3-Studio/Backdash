@@ -21,6 +21,7 @@ sealed class LocalSession<TInput> : INetcodeSession<TInput> where TInput : unman
     readonly HashSet<NetcodePlayer> addedPlayers = new(Max.NumberOfPlayers);
     readonly Dictionary<Guid, NetcodePlayer> allPlayers = [];
     readonly IInputListener<TInput>? inputListener;
+    readonly MemoryInputListener<TInput>? savedInputs;
     readonly InputContext<TInput> inputContext;
 
     InputQueue<TInput>[] inputQueues = [];
@@ -66,8 +67,9 @@ sealed class LocalSession<TInput> : INetcodeSession<TInput> where TInput : unman
         inputContext = new(options, inputSerializer, inputGroupSerializer, in numberSerializer);
 
         inputListener = services.InputListener;
-        if (options.SaveConfirmedInputHistory)
-            inputListener = new MemoryInputListener<TInput>(inputListener);
+        savedInputs = inputListener as MemoryInputListener<TInput>;
+        if (options.SaveConfirmedInputHistory && savedInputs is null)
+            inputListener = savedInputs = new(inputListener, options.ConfirmedInputHistoryCapacity);
 
         this.options = options;
     }
@@ -256,12 +258,6 @@ sealed class LocalSession<TInput> : INetcodeSession<TInput> where TInput : unman
         inputListener.OnConfirmed(CurrentFrame, in confirmed);
     }
 
-    void TryDropSavedInputsAfter(Frame newFrame)
-    {
-        if (inputListener is not MemoryInputListener<TInput> listener) return;
-        listener.Drop(CurrentFrame.Number - newFrame.Number);
-    }
-
     public bool LoadFrame(Frame frame)
     {
         if (frame.IsNull)
@@ -304,7 +300,8 @@ sealed class LocalSession<TInput> : INetcodeSession<TInput> where TInput : unman
     {
         ArgumentNullException.ThrowIfNull(state);
         var frame = state.Frame;
-        TryDropSavedInputsAfter(frame);
+        // inputs of frames >= the loaded one will be confirmed again on the next AdvanceFrame calls
+        savedInputs?.DropFrom(frame);
         DiscardInputsAfter(frame);
 
         var offset = 0;
@@ -329,6 +326,7 @@ sealed class LocalSession<TInput> : INetcodeSession<TInput> where TInput : unman
     {
         CurrentFrame = Frame.Zero;
         stateStore.Clear();
+        savedInputs?.Clear();
         ref var current = ref MemoryMarshal.GetReference(inputQueues.AsSpan());
         ref var limit = ref Unsafe.Add(ref current, inputQueues.Length);
         while (Unsafe.IsAddressLessThan(ref current, ref limit))
@@ -373,5 +371,5 @@ sealed class LocalSession<TInput> : INetcodeSession<TInput> where TInput : unman
         callbacks = handler;
     }
 
-    public IInputCollection<TInput>? GetSavedInputs() => inputListener as MemoryInputListener<TInput>;
+    public IInputCollection<TInput>? GetSavedInputs() => savedInputs;
 }

@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Runtime.InteropServices;
-using Backdash.Data;
 
 namespace Backdash.Synchronizing.Input.Confirmed;
 
@@ -10,9 +9,17 @@ namespace Backdash.Synchronizing.Input.Confirmed;
 public sealed class MemoryInputListener<TInput> : IInputListener<TInput>, IInputCollection<TInput>
     where TInput : unmanaged
 {
+    /// <summary>
+    /// Default initial capacity (in frames) of the input list
+    /// </summary>
+    public const int DefaultInitialCapacity = FrameTime.DefaultFrameRate * 60;
+
     readonly IInputListener<TInput>? nextListener;
     readonly List<ConfirmedInputs<TInput>> inputList;
     InputContext<TInput>? inputContext;
+
+    // frame of inputList[0]: entries are contiguous, so inputList[i] holds the inputs of frame firstFrame + i
+    Frame firstFrame = Frame.Zero;
 
     /// <summary>
     /// Returns all read inputs
@@ -24,9 +31,10 @@ public sealed class MemoryInputListener<TInput> : IInputListener<TInput>, IInput
     /// </summary>
     public int Count => inputList.Count;
 
-    internal MemoryInputListener(IInputListener<TInput>? next)
+    internal MemoryInputListener(IInputListener<TInput>? next, int initialCapacity)
     {
-        inputList = new((int)ByteSize.FromKibiBytes(5).TotalBytes);
+        ArgumentOutOfRangeException.ThrowIfNegative(initialCapacity);
+        inputList = new(initialCapacity);
         Inputs = inputList.AsReadOnly();
         nextListener = next;
     }
@@ -34,7 +42,8 @@ public sealed class MemoryInputListener<TInput> : IInputListener<TInput>, IInput
     /// <summary>
     /// initializes a memory input listener
     /// </summary>
-    public MemoryInputListener() : this(null) { }
+    /// <param name="initialCapacity">initial capacity (in frames) of the input list</param>
+    public MemoryInputListener(int initialCapacity = DefaultInitialCapacity) : this(null, initialCapacity) { }
 
     /// <summary>
     /// Clear current inputs
@@ -42,20 +51,19 @@ public sealed class MemoryInputListener<TInput> : IInputListener<TInput>, IInput
     public void Clear() => inputList.Clear();
 
     /// <summary>
-    /// Drop <paramref name="count"/> inputs
+    /// Drop all saved inputs from <paramref name="frame"/> (inclusive) onwards
     /// </summary>
-    public void Drop(int count)
+    internal void DropFrom(in Frame frame)
     {
-        if (count <= 0) return;
-        var from = Count - count;
-
-        if (from < 0)
+        var index = frame.Number - firstFrame.Number;
+        if (index <= 0)
         {
-            Clear();
+            inputList.Clear();
             return;
         }
 
-        inputList.RemoveRange(from, Count - from);
+        if (index < inputList.Count)
+            inputList.RemoveRange(index, inputList.Count - index);
     }
 
     /// <inheritdoc />
@@ -67,8 +75,11 @@ public sealed class MemoryInputListener<TInput> : IInputListener<TInput>, IInput
     /// <inheritdoc />
     public void OnConfirmed(in Frame frame, in ConfirmedInputs<TInput> inputs)
     {
+        if (inputList.Count is 0)
+            firstFrame = frame;
+
         inputList.Add(inputs);
-        nextListener?.OnConfirmed(in frame, inputs);
+        nextListener?.OnConfirmed(in frame, in inputs);
     }
 
     /// <inheritdoc />
@@ -108,14 +119,10 @@ public interface IInputCollection<TInput> : IEnumerable<ConfirmedInputs<TInput>>
     IReadOnlyList<ConfirmedInputs<TInput>> Inputs { get; }
 
     /// <summary>
-    /// Clear current inputs
+    /// Clear current inputs.<br/>
+    /// Useful to keep the history bounded when only the recent inputs are needed.
     /// </summary>
     void Clear();
-
-    /// <summary>
-    /// Drop <paramref name="count"/> inputs
-    /// </summary>
-    void Drop(int count);
 
     /// <summary>
     /// Return all input bytes compressed with Deflate

@@ -1,6 +1,7 @@
 using Backdash.Core;
 using Backdash.Network;
 using Backdash.Network.Client;
+using Backdash.Synchronizing.Input.Confirmed;
 using Backdash.Synchronizing.State;
 
 namespace Backdash.Options;
@@ -114,10 +115,20 @@ public sealed record NetcodeOptions
     public uint DeterministicRandomInitialSeed { get; set; }
 
     /// <summary>
-    ///     If true, a <see cref="SessionMode.Remote"/> session will keep all the confirmed inputs in-memory
+    ///     If true, <see cref="SessionMode.Remote"/> and <see cref="SessionMode.Local"/> sessions
+    ///     will keep all the confirmed inputs in-memory
     /// </summary>
     /// <value>Defaults to <see langword="false" /></value>
+    /// <seealso cref="INetcodeSession{TInput}.GetSavedInputs"/>
+    /// <seealso cref="ConfirmedInputHistoryCapacity"/>
     public bool SaveConfirmedInputHistory { get; set; }
+
+    /// <summary>
+    ///     Initial capacity (in frames) of the in-memory confirmed input history.
+    /// </summary>
+    /// <value>Defaults to <see cref="MemoryInputListener{TInput}.DefaultInitialCapacity"/></value>
+    /// <seealso cref="SaveConfirmedInputHistory"/>
+    public int ConfirmedInputHistoryCapacity { get; set; } = MemoryInputListener<byte>.DefaultInitialCapacity;
 
     /// <summary>
     ///     Enable or disable the ping-based input frame delay.
@@ -183,6 +194,7 @@ public sealed record NetcodeOptions
         ThrowIf.Negative(InputDelayFrames);
         ThrowIf.Negative(SaveStateCount);
         ThrowIf.NotPositive(StateSizeHint);
+        ThrowIf.Negative(ConfirmedInputHistoryCapacity);
         ThrowIf.NotPositive(FrameRate);
         ThrowIf.Negative(MaxDynamicFrameDelay);
         ThrowIf.Negative(DynamicFrameDelayPing);

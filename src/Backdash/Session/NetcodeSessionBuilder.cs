@@ -323,6 +323,20 @@ public sealed class NetcodeSessionBuilder<TInput> where TInput : unmanaged
         return this;
     }
 
+    /// <summary>
+    ///     Enables <see cref="NetcodeOptions.SaveConfirmedInputHistory"/>
+    ///     with <paramref name="initialCapacity"/> frames pre-allocated.
+    /// </summary>
+    /// <seealso cref="NetcodeOptions"/>
+    /// <seealso cref="NetcodeOptions.SaveConfirmedInputHistory"/>
+    /// <seealso cref="NetcodeOptions.ConfirmedInputHistoryCapacity"/>
+    public NetcodeSessionBuilder<TInput> WithConfirmedInputHistory(int initialCapacity)
+    {
+        options.SaveConfirmedInputHistory = true;
+        options.ConfirmedInputHistoryCapacity = initialCapacity;
+        return this;
+    }
+
     /// <inheritdoc cref="NetcodeOptions.StateSerializationEndianness" />
     /// <seealso cref="NetcodeOptions"/>
     /// <seealso cref="NetcodeOptions.StateSerializationEndianness"/>

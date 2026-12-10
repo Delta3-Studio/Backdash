@@ -129,7 +129,11 @@ sealed class Synchronizer<TInput> where TInput : unmanaged
 
     public void AddRemoteInput(NetcodePlayer player, GameInput<TInput> input) => AddInput(player, ref input);
 
-    public bool GetConfirmedInputGroup(Frame frame, ref GameInput<ConfirmedInputs<TInput>> confirmed)
+    public bool GetConfirmedInputGroup(
+        Frame frame,
+        ref GameInput<ConfirmedInputs<TInput>> confirmed,
+        bool defaultIfDisconnected = false
+    )
     {
         confirmed.Data.Count = (byte)NumberOfPlayers;
         confirmed.Frame = frame;
@@ -137,6 +141,13 @@ sealed class Synchronizer<TInput> where TInput : unmanaged
 
         for (var playerNumber = 0; playerNumber < NumberOfPlayers; playerNumber++)
         {
+            // same as SynchronizeInputs: a disconnected player input is the default value
+            if (defaultIfDisconnected && localConnections[playerNumber].IsDisconnected(frame))
+            {
+                confirmed.Data.Inputs[playerNumber] = default;
+                continue;
+            }
+
             if (!GetConfirmedInput(frame, playerNumber, ref current))
                 return false;
 

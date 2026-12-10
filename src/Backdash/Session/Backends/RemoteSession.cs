@@ -42,6 +42,7 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
     readonly EqualityComparer<TInput> inputComparer;
     readonly EqualityComparer<ConfirmedInputs<TInput>> confirmedInputComparer;
     readonly IInputListener<TInput>? inputListener;
+    readonly MemoryInputListener<TInput>? savedInputs;
     readonly InputContext<TInput> inputContext;
     readonly ProtocolNetworkEventQueue networkEventQueue;
     readonly PluginManager plugins;
@@ -98,8 +99,9 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         peerObservers = new();
         callbacks = services.SessionHandler;
 
-        if (this.options.SaveConfirmedInputHistory)
-            inputListener = new MemoryInputListener<TInput>(inputListener);
+        savedInputs = inputListener as MemoryInputListener<TInput>;
+        if (this.options.SaveConfirmedInputHistory && savedInputs is null)
+            inputListener = savedInputs = new(inputListener, this.options.ConfirmedInputHistoryCapacity);
 
         udp = services.PeerClientFactory.CreateClient(options.LocalPort, peerObservers);
 
@@ -599,7 +601,7 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
 
     public void SetRandomSeed(uint seed, uint extraState = 0) => extraSeedState = unchecked(seed + extraState);
 
-    public IInputCollection<TInput>? GetSavedInputs() => inputListener as MemoryInputListener<TInput>;
+    public IInputCollection<TInput>? GetSavedInputs() => savedInputs;
 
     bool IsPlayerKnown(NetcodePlayer player) =>
         player.Index >= 0
@@ -756,7 +758,8 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         GameInput<ConfirmedInputs<TInput>> confirmed = new(nextListenerFrame);
         while (nextListenerFrame <= minConfirmedFrame)
         {
-            if (!synchronizer.GetConfirmedInputGroup(nextListenerFrame, ref confirmed))
+            // disconnected players are filled with default inputs, so the listener never stalls on a disconnection
+            if (!synchronizer.GetConfirmedInputGroup(nextListenerFrame, ref confirmed, defaultIfDisconnected: true))
                 break;
 
             logger.Write(LogLevel.Trace, $"pushing frame {nextListenerFrame} to listener");
