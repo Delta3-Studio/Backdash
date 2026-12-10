@@ -1,0 +1,67 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Backdash.EOS\Backdash.EOS.csproj" />
+  </ItemGroup>
+
+  <!--
+    The EOS C# SDK can't be redistributed: download it from the Epic Developer Portal and copy its SDK folder
+    (with the Bin and Source folders) here as EosSdk. Any EOS wrapper works with Backdash.EOS:
+    this sample uses the official C# SDK to create the platform and log in.
+  -->
+  <PropertyGroup>
+    <EosSdkDir>$(MSBuildThisFileDirectory)EosSdk\</EosSdkDir>
+    <HasEosSdk Condition="Exists('$(EosSdkDir)Source')">true</HasEosSdk>
+  </PropertyGroup>
+
+  <ItemGroup Condition="'$(HasEosSdk)' != 'true'">
+    <!-- Without the SDK, the sample only explains how to get it -->
+    <Compile Remove="**\*.cs" />
+    <Compile Include="NoEosSdk.cs" />
+  </ItemGroup>
+
+  <ItemGroup Condition="'$(HasEosSdk)' == 'true'">
+    <Compile Remove="NoEosSdk.cs" />
+    <!-- the C# SDK sources (EosSdk/Source), for the platforms built here -->
+    <Compile Remove="EosSdk\**" />
+    <Compile Include="EosSdk\Source\**\*.cs" Exclude="EosSdk\Source\**\Android\**;EosSdk\Source\**\IOS\**" />
+    <Compile Remove="EosSdk\Source\**\Windows\**" Condition="!$([MSBuild]::IsOSPlatform('Windows'))" />
+    <Compile Remove="EosSdk\Source\**\Mac\**" Condition="!$([MSBuild]::IsOSPlatform('OSX'))" />
+    <Compile Remove="EosSdk\Source\**\Linux\**" Condition="!$([MSBuild]::IsOSPlatform('Linux'))" />
+  </ItemGroup>
+
+  <!-- EOS SDK native library for the current OS, copied next to the executable -->
+  <Choose>
+    <When Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);EOS_PLATFORM_WINDOWS_64</DefineConstants>
+      </PropertyGroup>
+      <ItemGroup Condition="'$(HasEosSdk)' == 'true'">
+        <None Include="EosSdk\Bin\EOSSDK-Win64-Shipping.dll" Link="EOSSDK-Win64-Shipping.dll" CopyToOutputDirectory="PreserveNewest" Condition="Exists('EosSdk\Bin\EOSSDK-Win64-Shipping.dll')" />
+      </ItemGroup>
+    </When>
+    <When Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);EOS_PLATFORM_OSX</DefineConstants>
+      </PropertyGroup>
+      <ItemGroup Condition="'$(HasEosSdk)' == 'true'">
+        <None Include="EosSdk\Bin\libEOSSDK-Mac-Shipping.dylib" Link="libEOSSDK-Mac-Shipping.dylib" CopyToOutputDirectory="PreserveNewest" Condition="Exists('EosSdk\Bin\libEOSSDK-Mac-Shipping.dylib')" />
+      </ItemGroup>
+    </When>
+    <Otherwise>
+      <PropertyGroup>
+        <DefineConstants>$(DefineConstants);EOS_PLATFORM_LINUX_64</DefineConstants>
+      </PropertyGroup>
+      <ItemGroup Condition="'$(HasEosSdk)' == 'true'">
+        <None Include="EosSdk\Bin\libEOSSDK-Linux-Shipping.so" Link="libEOSSDK-Linux-Shipping.so" CopyToOutputDirectory="PreserveNewest" Condition="Exists('EosSdk\Bin\libEOSSDK-Linux-Shipping.so')" />
+      </ItemGroup>
+    </Otherwise>
+  </Choose>
+</Project>

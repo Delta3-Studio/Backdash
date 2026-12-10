@@ -270,6 +270,12 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
         DoSync();
     }
 
+    public void Pump()
+    {
+        plugins.OnPump(this);
+        udp.Socket.Update();
+    }
+
     public void WriteLog(LogLevel level, string message) => logger.Write(level, message);
     public void WriteLog(string message, Exception? error = null) => logger.Write(message, error);
 
@@ -606,6 +612,10 @@ sealed class RemoteSession<TInput> : INetcodeSession<TInput> where TInput : unma
     {
         logger.Write(LogLevel.Trace, $"[End Frame {synchronizer.CurrentFrame}]");
         synchronizer.IncrementFrame();
+
+        // re-simulated frames are not real frames: only notify the frames the game advances
+        if (!synchronizer.InRollback)
+            plugins.OnFrameEnd(this);
     }
 
     public ResultCode SynchronizeInputs()

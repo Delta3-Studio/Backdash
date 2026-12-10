@@ -1,12 +1,14 @@
 # Plugins
 
 A plugin is an object that the session calls at fixed points in its lifetime: when it starts, when it closes,
-when a remote endpoint is added or closed, and at the beginning of every frame. Plugins let an integration
-(a transport, a platform SDK, a diagnostics tool) react to the session without wrapping your game loop.
+when a remote endpoint is added or closed, at the beginning and at the end of every frame, and when the game pumps the
+network. Plugins let an integration (a transport, a platform SDK, a diagnostics tool) react to the session without
+wrapping your game loop.
 
 This page covers the generic [`INetcodePlugin`](xref:Backdash.Options.INetcodePlugin) API and then the
-[Backdash.Gns](https://github.com/Delta3-Studio/Backdash.Gns) integration, which uses a plugin together with a
-[custom transport](custom_transport.md) to run Backdash over Steam networking.
+[Backdash.Gns](https://github.com/nalchi-net/Backdash.Gns) integration, which uses a plugin together with a
+[custom transport](custom_transport.md) to run Backdash over Steam networking. The official Steam and Epic Online
+Services integrations are described in [Platform Networking](platform_networking.md).
 
 ## The `INetcodePlugin` interface
 
@@ -20,10 +22,18 @@ This page covers the generic [`INetcodePlugin`](xref:Backdash.Options.INetcodePl
 | [`OnEndpointAdded`](xref:Backdash.Options.INetcodePlugin.OnEndpointAdded*) | A remote player or spectator is added to the session, or a spectator session is created for its host. |
 | [`OnEndpointClosed`](xref:Backdash.Options.INetcodePlugin.OnEndpointClosed*) | A remote endpoint is shut down. |
 | [`OnFrameBegin`](xref:Backdash.Options.INetcodePlugin.OnFrameBegin*) | At the start of every [`BeginFrame`](xref:Backdash.INetcodeSession.BeginFrame*) call. Optional: it has an empty default implementation. |
+| [`OnFrameEnd`](xref:Backdash.Options.INetcodePlugin.OnFrameEnd*) | At the end of every [`AdvanceFrame`](xref:Backdash.INetcodeSession.AdvanceFrame*) call, except for the frames re-simulated in a rollback. Optional. |
+| [`OnPump`](xref:Backdash.Options.INetcodePlugin.OnPump*) | On every [`Pump`](xref:Backdash.INetcodeSession.Pump*) call, when the game exchanges the packets without advancing a frame. Optional. |
 
 Every hook receives the [`INetcodeSession`](xref:Backdash.INetcodeSession). The endpoint hooks also receive the
 `System.Net.EndPoint` of the peer and its [`NetcodePlayer`](xref:Backdash.NetcodePlayer).
 `OnFrameBegin` also receives `isSynchronizing`, which is `true` while the session is still synchronizing with its peers.
+
+`OnFrameEnd` runs after the local inputs added in the frame were queued to be sent: a transport that sends from the
+game thread can flush them right away, instead of waiting for the next `BeginFrame`. The frames re-simulated during a
+rollback (the `AdvanceFrame` calls inside
+[`INetcodeSessionHandler.AdvanceFrame`](xref:Backdash.INetcodeSessionHandler.AdvanceFrame*)) are not real frames, so
+they don't call it.
 
 ### When the hooks run
 
@@ -37,6 +47,8 @@ For a remote session, the order is:
    Players added later with `AddPlayer` also trigger `OnEndpointAdded`.
 2. **`Start()`**: `OnSessionStart` runs, then the background network tasks start.
 3. **Every `BeginFrame()`**: `OnFrameBegin` runs first, on the thread that calls `BeginFrame` (your game loop).
+   **Every `AdvanceFrame()`** of the game loop ends with `OnFrameEnd`, and **every `Pump()`** calls `OnPump`, on the
+   calling thread too.
 4. **`Dispose()`**: `OnSessionClose` runs first, then `OnEndpointClosed` runs once for every remote player and
    spectator. After that, the session calls the plugin's `Dispose()`.
 
@@ -48,7 +60,7 @@ spectator takes the slot of a removed one. To react to disconnections as they ha
 [connection events](connection_events.md).
 
 > [!WARNING]
-> Exceptions thrown from any plugin hook (including `OnFrameBegin` and `Dispose`) are caught and written to the
+> Exceptions thrown from any plugin hook (including the frame hooks and `Dispose`) are caught and written to the
 > session log at the `Error` level. They do not stop the session, so a failing plugin can go unnoticed if logging is
 > disabled (see [Logging](logging.md)).
 
@@ -138,6 +150,8 @@ public sealed class ConnectionLogPlugin : INetcodePlugin
     {
     }
 
+    // optional: OnFrameEnd (end of AdvanceFrame) and OnPump (session.Pump()) also run on the game loop thread
+
     public void Dispose() => endpoints.Clear();
 }
 ```
@@ -181,6 +195,16 @@ public sealed class CompositePlugin(params INetcodePlugin[] plugins) : INetcodeP
         foreach (var plugin in plugins) plugin.OnFrameBegin(session, isSynchronizing);
     }
 
+    public void OnFrameEnd(INetcodeSession session)
+    {
+        foreach (var plugin in plugins) plugin.OnFrameEnd(session);
+    }
+
+    public void OnPump(INetcodeSession session)
+    {
+        foreach (var plugin in plugins) plugin.OnPump(session);
+    }
+
     public void Dispose()
     {
         foreach (var plugin in plugins) plugin.Dispose();
@@ -190,10 +214,15 @@ public sealed class CompositePlugin(params INetcodePlugin[] plugins) : INetcodeP
 
 ## Steam networking with Backdash.Gns
 
-[Backdash.Gns](https://github.com/Delta3-Studio/Backdash.Gns) is a community integration that runs Backdash over
+[Backdash.Gns](https://github.com/nalchi-net/Backdash.Gns) is a community integration that runs Backdash over
 [Steam Networking Messages](https://partner.steamgames.com/doc/api/ISteamNetworkingMessages) instead of raw UDP.
 It uses [GnsSharp](https://github.com/nalchi-net/GnsSharp), a C# binding for Valve's GameNetworkingSockets and the
 Steamworks SDK.
+
+> [!TIP]
+> If your game doesn't use GnsSharp, the official
+> [Backdash.Steamworks](platform_networking.md#steam-with-backdashsteamworks) package does the same with any
+> Steamworks wrapper.
 
 With it:
 
@@ -212,7 +241,7 @@ It has two parts:
 > [!NOTE]
 > Backdash.Gns is maintained in its own repository and is published as a prerelease. Only the **Steamworks SDK**
 > backend is supported. The open-source standalone GameNetworkingSockets library is not supported yet
-> (see [Backdash.Gns#1](https://github.com/Delta3-Studio/Backdash.Gns/issues/1)).
+> (see [Backdash.Gns#1](https://github.com/nalchi-net/Backdash.Gns/issues/1)).
 > Each Backdash.Gns release is built against a specific Backdash version (see its `Directory.Build.props`). Check that
 > it works with the Backdash version you use.
 
@@ -322,7 +351,7 @@ addresses byte by byte).
 
 ### What `UseGameNetworkingSockets()` configures
 
-[`UseGameNetworkingSockets()`](https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/NetcodeSessionBuilderExtensions.cs)
+[`UseGameNetworkingSockets()`](https://github.com/nalchi-net/Backdash.Gns/blob/main/Backdash.Gns/NetcodeSessionBuilderExtensions.cs)
 is a short wrapper around public builder APIs:
 
 ```csharp
@@ -334,7 +363,7 @@ builder
 ```
 
 1. **Socket factory**: replaces the UDP socket with `SteamSocket`
-   (see [Custom Transport](custom_transport.md#real-world-example-steamsocket)).
+   (see [Custom Transport](custom_transport.md#steamsocket-of-backdashgns)).
    - Sends with `ISteamNetworkingMessages.SendMessageToUser` using `UnreliableNoNagle | AutoRestartBrokenSession`.
    - Transient send failures (`NoConnection`, `LimitExceeded`, `ConnectFailed`, `Timeout`, ...) drop the packet,
      like a lost UDP datagram, and are counted in `SteamSocket.DroppedSentMessages`. Other failures become a
@@ -376,7 +405,7 @@ builder
 
 ### The sample
 
-[`samples/ConsoleGame`](https://github.com/Delta3-Studio/Backdash.Gns/tree/main/samples) in the Backdash.Gns repository is
+[`samples/ConsoleGame`](https://github.com/nalchi-net/Backdash.Gns/tree/main/samples) in the Backdash.Gns repository is
 a two-player console game (move around a grid to reach a target). It is the Backdash console sample, ported to Steam,
 and it references the local Backdash.Gns projects. The parts that matter for Steam are:
 
@@ -445,11 +474,12 @@ dotnet run --project samples/ConsoleGame -- play <steam id of A> local
 The player order must be the same on both machines. A third account can watch the match: the host adds
 `s:<steam id of C>` to its players, and machine C runs `spectate <steam id of A>`. The `--channel` (default `1`) and
 `--app-id` (default `480`) options must match on every machine.
-See [samples/README.md](https://github.com/Delta3-Studio/Backdash.Gns/blob/main/samples/README.md) for the controls and
+See [samples/README.md](https://github.com/nalchi-net/Backdash.Gns/blob/main/samples/README.md) for the controls and
 troubleshooting.
 
 ## See also
 
+- [Platform Networking](platform_networking.md): the official Steam and Epic Online Services integrations.
 - [Custom Transport](custom_transport.md): how `IPeerSocket` and `IPeerSocketFactory` work.
 - [Configuration](configuration.md): builder options and `ServicesConfig`.
 - [Connection Events](connection_events.md): reacting to peers connecting and disconnecting.

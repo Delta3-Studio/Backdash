@@ -36,6 +36,11 @@ $ dotnet add package Backdash
 > [!TIP]
 > 💡 Please check the **[DOCUMENTATION](https://delta3-studio.github.io/Backdash/docs/introduction)** for samples, demos and usage details.
 
+Platform networking integrations (peers addressed by user ID, with NAT traversal and relays):
+
+- [Backdash.Steamworks](https://github.com/Delta3-Studio/Backdash/tree/master/src/Backdash.Steamworks): Steam Networking Messages.
+- [Backdash.EOS](https://github.com/Delta3-Studio/Backdash/tree/master/src/Backdash.EOS): Epic Online Services P2P.
+
 ## Building from source
 
 You need to have installed [.NET 10 SDK](https://dotnet.microsoft.com/en-us/download)

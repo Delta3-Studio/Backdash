@@ -13,6 +13,9 @@
 -   name: Plugins
     href: plugins.md
 
+-   name: Platform Networking (Steam, EOS)
+    href: platform_networking.md
+
 -   name: Advanced
     items:
         -   name: Session Modes

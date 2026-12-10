@@ -11,11 +11,14 @@
     <Project Path="SpaceWar/SpaceWar.csproj" />
   </Folder>
   <Folder Name="/samples/integrations/">
+    <File Path="integrations/EosConsole/README.md" />
+    <Project Path="integrations/EosConsole/EosConsole.csproj" />
     <File Path="integrations/SteamworksConsole/README.md" />
     <Project Path="integrations/SteamworksConsole/SteamworksConsole.csproj" />
   </Folder>
   <Folder Name="/src/">
     <Project Path="../src/Backdash.Analyzers/Backdash.Analyzers.csproj" />
+    <Project Path="../src/Backdash.EOS/Backdash.EOS.csproj" />
     <Project Path="../src/Backdash.Steamworks/Backdash.Steamworks.csproj" />
     <Project Path="../src/Backdash/Backdash.csproj" />
   </Folder>

@@ -19,8 +19,8 @@ Each remote or spectator session has **one** socket:
    Exceptions thrown by the factory come out of `Build()`.
 2. On `Start()`, an internal peer client starts two loops: a **receive loop** that calls `ReceiveFromAsync` over and
    over, and a **send loop** that takes serialized messages from a queue and calls `SendToAsync`.
-3. On every `BeginFrame()`, the session calls [`IPeerSocket.Update()`](xref:Backdash.Network.Client.IPeerSocket.Update*)
-   from your game loop.
+3. On every `BeginFrame()` (and every [`Pump()`](xref:Backdash.INetcodeSession.Pump*)), the session calls
+   [`IPeerSocket.Update()`](xref:Backdash.Network.Client.IPeerSocket.Update*) from your game loop.
 4. When the session stops, it calls `Close()` and then `Dispose()` on the socket. These calls can happen more than
    once, so make them idempotent.
 
@@ -33,8 +33,13 @@ Players are created with a `System.Net.EndPoint` (for example
 
 - **Sending**: `SendToAsync(buffer, socketAddress, token)` receives the serialized address of the peer.
 - **Receiving**: the receive loop allocates one `SocketAddress`. `ReceiveFromAsync` must write the sender's address into
-  it. The session then compares it with each peer's serialized address using `SocketAddress.Equals`, which compares the
-  size and the bytes. Packets that do not match any peer are ignored.
+  it. The session then compares it with each peer's serialized address using `SocketAddress.Equals`. Packets that do
+  not match any peer are ignored.
+
+> [!WARNING]
+> `SocketAddress.Equals` compares the **whole buffer** of the addresses, not only their first `Size` bytes. An address
+> allocated with a bigger capacity never equals a smaller serialized endpoint, even after setting its `Size`. So the
+> receive address must be allocated with exactly the size of your serialized endpoints (see below).
 
 This allows any addressing scheme. With a custom `EndPoint` subclass:
 
@@ -73,7 +78,7 @@ The receive `SocketAddress` is created with your socket's
 | `SendToAsync(ReadOnlyMemory<byte> buffer, SocketAddress socketAddress, CancellationToken)` | Yes | Send the whole buffer and return `buffer.Length`. |
 | `Close()` | Yes | Stop the transport. Called when the session stops. |
 | `Dispose()` | Yes | Release resources. Called after `Close()`. |
-| `Update()` | Yes | Optional (empty default implementation). Called from `BeginFrame()` on the game loop thread, once per frame. Use it for transports that must be polled on the main thread. |
+| `Update()` | Yes | Optional (empty default implementation). Called from `BeginFrame()` (once per frame) and `Pump()`, on the game loop thread. Use it for transports that must be polled on the main thread. |
 | `ReceiveAsync(Memory<byte>, CancellationToken)` | No | Not called by the current session code. `UdpSocket` and `SteamSocket` implement it. |
 | `SendToAsync(ReadOnlyMemory<byte>, EndPoint, CancellationToken)` | No | Same as above. |
 
@@ -157,11 +162,85 @@ In both cases, assume that:
 
 - `ReceiveFromAsync` and `SendToAsync` run **off your game loop thread**, and can run at the same time as each other.
   There is only one receive call and one send call in progress at a time.
-- `Update()` runs on the thread that calls `BeginFrame()`.
-- [Plugin](plugins.md) hooks such as `OnFrameBegin` run on the game loop thread too.
+- `Update()` runs on the thread that calls `BeginFrame()` or `Pump()`.
+- [Plugin](plugins.md) hooks such as `OnFrameBegin`, `OnFrameEnd` and `OnPump` run on the game loop thread too.
 
-If your transport's API is not thread-safe, or must be polled from one thread, do the polling in `Update()` and give the
-data to `ReceiveFromAsync` through a thread-safe queue (for example a `System.Threading.Channels.Channel<T>`).
+If your transport's API is not thread-safe, or must be called from one thread, use a
+[`MessagePeerSocket`](#message-based-transports-messagepeersocket) in queued mode: it keeps the packets in thread-safe
+queues, and your code exchanges them with the transport on the game loop thread.
+
+## Message based transports: `MessagePeerSocket`
+
+Most platform and relay SDKs send and receive messages instead of exposing a socket.
+[`MessagePeerSocket`](xref:Backdash.Network.Client.MessagePeerSocket) adapts any of them, so you don't have to write
+the `IPeerSocket` async loops yourself:
+
+- you give it a [`MessageSender`](xref:Backdash.Network.Client.MessageSender) that sends one message to a
+  `SocketAddress` through your transport;
+- you hand it the messages your transport receives with
+  [`TryPush(from, payload)`](xref:Backdash.Network.Client.MessagePeerSocket.TryPush*), which is thread-safe and copies
+  the data.
+
+```csharp
+using Backdash;
+using Backdash.Network.Client;
+
+MessagePeerSocket socket = new(port, (to, data) => transport.Send(MyEndPoint.FromAddress(to), data));
+transport.OnMessage += (from, data) => socket.TryPush(from.Serialize(), data);
+
+builder
+    .WithSocketFactory((_, _) => socket)
+    // the size of MyEndPoint.Serialize(): see "Endpoints and SocketAddress"
+    .ConfigureProtocol(protocol => protocol.ReceiveSocketAddressSize = MyEndPoint.SocketAddressSize);
+```
+
+The messages are datagrams: they may be lost, but must not be merged or split by the transport. When a receive queue is
+full, new messages are dropped and counted
+([`DroppedReceivedMessages`](xref:Backdash.Network.Client.MessagePeerSocket.DroppedReceivedMessages)), like lost UDP
+datagrams. If the receive address size is wrong, `ReceiveFromAsync` throws an `InvalidOperationException` that tells
+the right `ReceiveSocketAddressSize`.
+
+[`MessagePeerSocketOptions.SendMode`](xref:Backdash.Network.Client.MessagePeerSocketOptions.SendMode) chooses where
+the sender runs:
+
+| Mode | Sender called | Use it for |
+|---|---|---|
+| `Immediate` (default) | Right away, from the session send loop (a background thread). | Thread-safe transports. |
+| `Queued` | Only by [`FlushSends()`](xref:Backdash.Network.Client.MessagePeerSocket.FlushSends*), on the thread calling it. | Transports that must be called from one thread, e.g. the game thread. |
+
+In queued mode, exchange the messages with the transport from a [plugin](plugins.md), whose frame hooks run on the
+game loop thread. Flushing in `OnFrameEnd` sends the inputs of the frame right away:
+
+```csharp
+using System.Net;
+using Backdash;
+using Backdash.Network.Client;
+using Backdash.Options;
+
+public sealed class MyTransportPlugin(MessagePeerSocket socket, MyTransport transport) : INetcodePlugin
+{
+    void Exchange()
+    {
+        socket.FlushSends();                             // calls the MessageSender
+        while (transport.TryReceive(out var from, out var data))
+            socket.TryPush(from.Serialize(), data);
+    }
+
+    public void OnFrameBegin(INetcodeSession session, bool isSynchronizing) => Exchange();
+    public void OnFrameEnd(INetcodeSession session) => Exchange();
+    public void OnPump(INetcodeSession session) => Exchange(); // session.Pump(), e.g. while paused
+
+    public void OnSessionStart(INetcodeSession session) { }
+    public void OnSessionClose(INetcodeSession session) { }
+    public void OnEndpointAdded(INetcodeSession session, EndPoint endpoint, NetcodePlayer player) { }
+    public void OnEndpointClosed(INetcodeSession session, EndPoint endpoint, NetcodePlayer player) { }
+    public void Dispose() { }
+}
+```
+
+With a queued socket, the game must keep calling the frame methods, or
+[`INetcodeSession.Pump()`](xref:Backdash.INetcodeSession.Pump*) when it doesn't advance frames: nothing is sent or
+received in between. [Backdash.EOS](platform_networking.md#epic-online-services-with-backdasheos) works this way.
 
 ## Example: in-memory transport
 
@@ -251,23 +330,32 @@ var session2 = RollbackNetcode
     .Build();
 ```
 
-## Real-world example: `SteamSocket`
+## Real-world examples
 
-[Backdash.Gns](https://github.com/Delta3-Studio/Backdash.Gns) replaces UDP with Steam Networking Messages. It is a good
+The [platform integrations](platform_networking.md) are complete transports that don't use IP addresses:
+
+- [Backdash.Steamworks](https://github.com/Delta3-Studio/Backdash/tree/master/src/Backdash.Steamworks): an
+  `IPeerSocket` that polls Steam from the receive loop (Steam is thread-safe).
+- [Backdash.EOS](https://github.com/Delta3-Studio/Backdash/tree/master/src/Backdash.EOS): a queued
+  `MessagePeerSocket`, pumped on the game thread by its plugin (EOS is not thread-safe).
+
+### `SteamSocket` of Backdash.Gns
+
+[Backdash.Gns](https://github.com/nalchi-net/Backdash.Gns) replaces UDP with Steam Networking Messages. It is a good
 reference for a transport that does not use IP addresses. Setup and usage are described in
 [Plugins](plugins.md#steam-networking-with-backdashgns). The main points of its transport:
 
-- **Endpoint**: [`SteamEndPoint`](https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/SteamEndPoint.cs)
+- **Endpoint**: [`SteamEndPoint`](https://github.com/nalchi-net/Backdash.Gns/blob/main/Backdash.Gns/SteamEndPoint.cs)
   derives from `EndPoint`, returns `AddressFamily.Unspecified`, and its `Serialize()` copies the
   `SteamNetworkingIdentity` bytes into a `SocketAddress`. The identity bytes that are not in use are zeroed, because
   Backdash compares addresses byte by byte.
 - **Receive address size**: the extension method sets
   [`ReceiveSocketAddressSize`](xref:Backdash.Options.ProtocolOptions.ReceiveSocketAddressSize) to the size of a
   `SteamNetworkingIdentity`, so received addresses compare equal to serialized endpoints.
-- **Factory**: [`SteamSocketFactory`](https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/SteamSocketFactory.cs)
+- **Factory**: [`SteamSocketFactory`](https://github.com/nalchi-net/Backdash.Gns/blob/main/Backdash.Gns/SteamSocketFactory.cs)
   ignores the options and creates a `SteamSocket` with the port as the Steam **channel**. It throws if the Steam API is
   not initialized.
-- **Send**: [`SteamSocket.SendToAsync`](https://github.com/Delta3-Studio/Backdash.Gns/blob/main/Backdash.Gns/SteamSocket.cs)
+- **Send**: [`SteamSocket.SendToAsync`](https://github.com/nalchi-net/Backdash.Gns/blob/main/Backdash.Gns/SteamSocket.cs)
   reads the identity back from the `SocketAddress` bytes and calls `SendMessageToUser` with
   `UnreliableNoNagle | AutoRestartBrokenSession`. Transient failures (no connection yet, queue full, ...) return
   `buffer.Length` and count the packet as dropped, like a lost UDP datagram, so they don't fill the log. Other failures
@@ -303,6 +391,7 @@ also ignores ICMP "port unreachable" resets, so that one unreachable peer does n
 ## See also
 
 - [Plugins](plugins.md): session lifecycle hooks and the Steam integration.
+- [Platform Networking](platform_networking.md): Steam and Epic Online Services.
 - [Configuration](configuration.md): all builder and `ServicesConfig` options.
 - [Network Testing](network_testing.md): simulating network conditions.
 - [Troubleshooting](troubleshooting.md)

@@ -73,6 +73,7 @@ jobs:
 
                     publish "Backdash"
                     publish "Backdash.Steamworks"
+                    publish "Backdash.EOS"
                 # publish "Backdash.Analyzers"
 
             -   name: Upload lib NuGet package artifact to GitHub

@@ -1,0 +1,11 @@
+# The EOS C# SDK sources (not part of the sample) are compiled as generated code: no analyzers, no nullable checks
+[EosSdk/**.cs]
+generated_code = true
+dotnet_analyzer_diagnostic.severity = none
+# invalid XML comments
+dotnet_diagnostic.CS0419.severity = none
+dotnet_diagnostic.CS1572.severity = none
+dotnet_diagnostic.CS1573.severity = none
+dotnet_diagnostic.CS1574.severity = none
+dotnet_diagnostic.CS1711.severity = none
+dotnet_diagnostic.CS1712.severity = none

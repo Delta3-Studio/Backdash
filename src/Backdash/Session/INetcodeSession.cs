@@ -149,6 +149,16 @@ public interface INetcodeSession : INetcodeSessionInfo, IDisposable, IAsyncDispo
     void AdvanceFrame();
 
     /// <summary>
+    ///     Exchanges the pending network packets without advancing a frame, e.g. while the game is paused or loading.
+    /// </summary>
+    /// <remarks>
+    ///     <see cref="BeginFrame" /> and <see cref="AdvanceFrame" /> already exchange the packets: only transports
+    ///     that send and receive on the game thread (see <see cref="Options.INetcodePlugin.OnPump" />) need it
+    ///     between frames.
+    /// </remarks>
+    void Pump() { }
+
+    /// <summary>
     ///     Returns connection status of a player.
     /// </summary>
     PlayerConnectionStatus GetPlayerStatus(NetcodePlayer player);

@@ -68,6 +68,30 @@ sealed class PluginManager(
         }
     }
 
+    public void OnFrameEnd(INetcodeSession session)
+    {
+        try
+        {
+            plugin?.OnFrameEnd(session);
+        }
+        catch (Exception e)
+        {
+            logger.Write(LogLevel.Error, $"plugin frame end error: {e}");
+        }
+    }
+
+    public void OnPump(INetcodeSession session)
+    {
+        try
+        {
+            plugin?.OnPump(session);
+        }
+        catch (Exception e)
+        {
+            logger.Write(LogLevel.Error, $"plugin pump error: {e}");
+        }
+    }
+
     public void Dispose()
     {
         try

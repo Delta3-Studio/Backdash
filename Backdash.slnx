@@ -22,11 +22,13 @@
   </Folder>
   <Folder Name="/src/">
     <Project Path="src/Backdash.Analyzers/Backdash.Analyzers.csproj" />
+    <Project Path="src/Backdash.EOS/Backdash.EOS.csproj" />
     <Project Path="src/Backdash.Steamworks/Backdash.Steamworks.csproj" />
     <Project Path="src/Backdash/Backdash.csproj" />
   </Folder>
   <Folder Name="/tests/">
     <Project Path="tests/Backdash.AotSmoke/Backdash.AotSmoke.csproj" />
+    <Project Path="tests/Backdash.EOS.Tests/Backdash.EOS.Tests.csproj" />
     <Project Path="tests/Backdash.Steamworks.Tests/Backdash.Steamworks.Tests.csproj" />
     <Project Path="tests/Backdash.Tests/Backdash.Tests.csproj" />
   </Folder>

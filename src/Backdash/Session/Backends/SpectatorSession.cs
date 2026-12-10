@@ -187,6 +187,12 @@ sealed class SpectatorSession<TInput> : INetcodeSession<TInput> where TInput : u
 
     public ResultCode AddPlayer(NetcodePlayer player) => ResultCode.NotSupported;
 
+    public void Pump()
+    {
+        plugins.OnPump(this);
+        udp.Socket.Update();
+    }
+
     public void BeginFrame()
     {
         plugins.OnFrameBegin(this, isSynchronizing);
@@ -210,6 +216,7 @@ sealed class SpectatorSession<TInput> : INetcodeSession<TInput> where TInput : u
         logger.Write(LogLevel.Debug, $"[End Frame {CurrentFrame}]");
         CurrentFrame++;
         SaveCurrentFrame();
+        plugins.OnFrameEnd(this);
     }
 
     public PlayerConnectionStatus GetPlayerStatus(NetcodePlayer player) => host.Status.ToPlayerStatus();
