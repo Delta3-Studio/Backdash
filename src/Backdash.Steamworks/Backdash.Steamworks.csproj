@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PackageId>Backdash.Steamworks</PackageId>
+    <Title>Backdash.Steamworks - Steam networking for Backdash</Title>
+    <Description>Steam Networking Messages transport for Backdash. Works with any Steamworks wrapper (Steamworks.NET, Facepunch.Steamworks, etc.)</Description>
+    <PackageTags>rollback, netcode, network, peer to peer, online, game, multiplayer, steam, steamworks</PackageTags>
+    <IsAotCompatible>true</IsAotCompatible>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="$(AssemblyName).Tests"/>
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Backdash\Backdash.csproj"/>
+  </ItemGroup>
+
+  <!-- Package README: this project one, instead of the Backdash README from Directory.Build.props -->
+  <ItemGroup>
+    <None Remove="$(MSBuildThisFileDirectory)..\..\README.md"/>
+    <None Include="README.md" Pack="true" PackagePath="\"/>
+  </ItemGroup>
+</Project>

@@ -10,8 +10,13 @@
     <Project Path="SpaceWar.Shared/SpaceWar.Shared.csproj" />
     <Project Path="SpaceWar/SpaceWar.csproj" />
   </Folder>
+  <Folder Name="/samples/integrations/">
+    <File Path="integrations/SteamworksConsole/README.md" />
+    <Project Path="integrations/SteamworksConsole/SteamworksConsole.csproj" />
+  </Folder>
   <Folder Name="/src/">
     <Project Path="../src/Backdash.Analyzers/Backdash.Analyzers.csproj" />
+    <Project Path="../src/Backdash.Steamworks/Backdash.Steamworks.csproj" />
     <Project Path="../src/Backdash/Backdash.csproj" />
   </Folder>
   <Folder Name="/tests/">

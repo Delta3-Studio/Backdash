@@ -1,0 +1,34 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <IsPackable>false</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\..\..\src\Backdash.Steamworks\Backdash.Steamworks.csproj" />
+    <!-- Any Steamworks wrapper works: this sample uses Steamworks.NET to initialize Steam -->
+    <PackageReference Include="Steamworks.NET" Version="2024.8.0" />
+  </ItemGroup>
+
+  <!-- Steamworks SDK redistributable for the current OS, copied next to the executable -->
+  <Choose>
+    <When Condition="$([MSBuild]::IsOSPlatform('Windows'))">
+      <ItemGroup>
+        <None Include="SteamSdk\win64\steam_api64.dll" Link="steam_api64.dll" CopyToOutputDirectory="PreserveNewest" />
+      </ItemGroup>
+    </When>
+    <When Condition="$([MSBuild]::IsOSPlatform('OSX'))">
+      <ItemGroup>
+        <None Include="SteamSdk\osx\libsteam_api.dylib" Link="libsteam_api.dylib" CopyToOutputDirectory="PreserveNewest" />
+      </ItemGroup>
+    </When>
+    <Otherwise>
+      <ItemGroup>
+        <None Include="SteamSdk\linux64\libsteam_api.so" Link="libsteam_api.so" CopyToOutputDirectory="PreserveNewest" />
+      </ItemGroup>
+    </Otherwise>
+  </Choose>
+</Project>
