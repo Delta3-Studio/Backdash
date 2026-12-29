@@ -19,10 +19,10 @@ jobs:
             cancel-in-progress: true
         steps:
             -   name: Checkout Branch
-                uses: actions/checkout@v4.4.0
+                uses: actions/checkout@v7.0.1
 
             -   name: Setup .NET Core
-                uses: actions/setup-dotnet@v4.3.1
+                uses: actions/setup-dotnet@v6.1.0
                 with:
                     global-json-file: global.json
 
@@ -40,7 +40,7 @@ jobs:
 
             -   name: Test Result
                 if: ${{ github.actor != 'dependabot[bot]' && (success() || failure()) }}
-                uses: dorny/test-reporter@v1.5.0
+                uses: dorny/test-reporter@v3.3.3
                 with:
                     name: Test Report
                     reporter: dotnet-trx
@@ -51,7 +51,7 @@ jobs:
                 run: dotnet nuke generate-report --no-logo
 
             -   name: Create CheckRun for code Coverage
-                uses: LouisBrunner/checks-action@v1.2.0
+                uses: LouisBrunner/checks-action@v3.1.0
                 if: ${{ github.actor != 'dependabot[bot]' }}
                 with:
                     token: ${{ secrets.GITHUB_TOKEN }}
@@ -80,10 +80,10 @@ jobs:
         runs-on: ubuntu-latest
         steps:
             -   name: Checkout Branch
-                uses: actions/checkout@v4.4.0
+                uses: actions/checkout@v7.0.1
 
             -   name: Setup .NET Core
-                uses: actions/setup-dotnet@v4.3.1
+                uses: actions/setup-dotnet@v6.1.0
                 with:
                     global-json-file: global.json
 
