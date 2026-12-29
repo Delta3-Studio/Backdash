@@ -1,0 +1,359 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Lobby and NAT Traversal | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Lobby and NAT Traversal | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/lobby.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="lobby-and-nat-traversal">Lobby and NAT Traversal</h1>
+
+<p>To create a remote session, every peer needs the IP address and UDP port of the others (see
+<a class="xref" href="../api/Backdash.NetcodePlayer.html"><code>NetcodePlayer.CreateRemote</code></a>). On a LAN, or with ports forwarded, you can type them in.
+Over the internet, players are usually behind routers doing NAT and do not know their public endpoint, and their routers
+drop unsolicited UDP packets. A <strong>lobby server</strong> solves both problems: it lets players find each other, and it helps
+them open a direct UDP path between them with <strong>UDP hole punching</strong>.</p>
+<p>Backdash only needs the final endpoints. How you get them is up to you. The repository contains a complete example:</p>
+<ul>
+<li><a href="https://github.com/Delta3-Studio/Backdash/tree/master/samples/LobbyServer"><code>samples/LobbyServer</code></a>: an ASP.NET
+server with an HTTP API and a UDP listener. It is a git submodule of the
+<a href="https://github.com/Delta3-Studio/LobbyServer">Delta3-Studio/LobbyServer</a> repository.</li>
+<li><a href="https://github.com/Delta3-Studio/Backdash/tree/master/samples/SpaceWar.Lobby"><code>samples/SpaceWar.Lobby</code></a>: the SpaceWar
+game with a lobby screen that talks to that server and then starts the match.</li>
+</ul>
+<div class="NOTE">
+<h5>Note</h5>
+<p>The lobby server is a <strong>sample</strong>. It is not part of the Backdash package, and Backdash does not depend on it. It keeps
+everything in memory, has a minimal token-based identification and is meant to show the technique. Use it as a
+reference for your own matchmaking service, or use a platform service instead.</p>
+</div>
+<h2 id="overview">Overview</h2>
+<pre><code class="lang-text"> Client A                       Lobby server                      Client B
+    |  POST /{game}/lobby  (HTTP)    |                                 |
+    |-------------------------------&gt;|  &lt;------------------------------|  POST /{game}/lobby
+    |  &lt;- token, peer id, public IP  |                                 |
+    |                                |                                 |
+    |  UDP: token  (from game port)  |                                 |
+    |-------------------------------&gt;|  records A's public UDP endpoint|
+    |                                |&lt;--------------------------------|  UDP: token
+    |  GET /entry/lobby (polling)    |                                 |
+    |-------------------------------&gt;|  -&gt; players + their endpoints   |
+    |                                                                  |
+    |  UDP: peer id  -----------------------------------------------&gt;  |  hole punching
+    |  &lt;-----------------------------------------------  UDP: peer id  |  (both directions)
+    |                                                                  |
+    |  PUT /entry/ready              |              PUT /entry/ready   |
+    |  lobby ready -&gt; close lobby socket -&gt; build Backdash session on the same port
+</code></pre>
+<ol>
+<li>Each client enters a lobby over HTTP.</li>
+<li>Each client sends a UDP packet to the server <strong>from the port the game will use</strong>. The server records the source
+address and port of that packet: that is the client's public UDP endpoint as mapped by its NAT.</li>
+<li>Clients poll the lobby state and get the endpoints of the other members.</li>
+<li>Each client sends UDP packets from the game port to every other member. These outgoing packets open the NAT mappings
+(the &quot;holes&quot;) that let the other side's packets in.</li>
+<li>When a client has received packets from every other player, the player can mark itself as ready.</li>
+<li>When the lobby is ready, each client closes its lobby socket and creates the Backdash session bound to the same
+port, with the endpoints it received.</li>
+</ol>
+<h2 id="the-lobby-flow">The lobby flow</h2>
+<h3 id="entering-a-lobby">Entering a lobby</h3>
+<p>The client (<code>Services/LobbyHttpClient.cs</code>) sends <code>POST /{gameId}/lobby</code> with the lobby name, the username, the mode
+(<code>Player</code> or <code>Spectator</code>) and its <strong>local endpoint</strong>: its LAN IP address with the configured local port. The <code>gameId</code>
+route segment separates lobbies of different games on the same server.</p>
+<p>This endpoint creates the lobby if it does not exist, and joins it otherwise. The server:</p>
+<ul>
+<li>records the client's public IP address, as seen by the HTTP request (or from a configured header, <code>ClientIPHeader</code>,
+when the server runs behind a proxy);</li>
+<li>renames the user if the name is already taken in the lobby (<code>name</code>, <code>name2</code>, ...);</li>
+<li>turns a player into a spectator when the lobby is full (2 to 4 players);</li>
+<li>refuses the entry when the lobby is already ready (started).</li>
+</ul>
+<p>The response contains a secret <strong>token</strong>, a public <strong>peer id</strong> and the client's public IP. The client sends the token in
+the <code>token</code> header of the next requests.</p>
+<p>The server API also has <code>POST /{gameId}/lobby/enter</code> (join only), <code>GET /{gameId}/lobby</code> (list of open lobbies),
+<code>DELETE /entry</code> (leave) and <code>PUT /entry/mode/{mode}</code>. With the server running, the full API is documented at
+<code>http://localhost:9999/docs</code>.</p>
+<h3 id="registering-the-public-udp-endpoint">Registering the public UDP endpoint</h3>
+<p>After entering, the client opens a UDP socket bound to its local port (<code>Services/LobbyUdpClient.cs</code>, which uses the
+Backdash <code>UdpSocket</code> class). This is the same port that the game session will use later, which is what makes the
+technique work: the NAT mapping created now is the one the peers will send to.</p>
+<p>On every lobby refresh, the client sends its 16-byte token to the server UDP port. The server
+(<code>Domain/Services/UdpListenerService.cs</code>) looks up the entry by token, replies with <code>ack</code>, and stores the source
+endpoint of the packet as the peer's <code>Endpoint</code>. From then on the peer is reported as <code>Connected</code>.</p>
+<h3 id="polling-the-lobby">Polling the lobby</h3>
+<p>Every 2 seconds the client calls <code>GET /entry/lobby</code>. The response lists the players and spectators, each with:</p>
+<ul>
+<li><code>Endpoint</code>: the public UDP endpoint observed by the server;</li>
+<li><code>LocalEndpoint</code>: the LAN endpoint the client reported;</li>
+<li><code>Connected</code> and <code>Ready</code> flags;</li>
+</ul>
+<p>plus the lobby <code>Ready</code> flag and a <code>SpectatorMapping</code> (which player hosts which spectators).</p>
+<p>Polling also keeps the entry alive: the server removes members that have not been seen for <code>PurgeTimeout</code>
+(20 seconds by default), and lobbies expire after <code>LobbyExpiration</code> without activity (sliding, 1 minute by default).
+Both are set in the server <code>appsettings.json</code>.</p>
+<h3 id="hole-punching">Hole punching</h3>
+<p>Every 300 ms, while the lobby is not ready, the client sends its peer id (16 bytes) from the game port to every other
+connected member:</p>
+<pre><code class="lang-csharp">// SpaceWar.Lobby/Services/LobbyUdpClient.cs (simplified)
+foreach (var peer in peers)
+    if (peer.Connected &amp;&amp; peer.PeerId != user.PeerId)
+        await socket.SendToAsync(peerIdBytes, peer.GetEndpointForUser(user), ct);
+</code></pre>
+<p>When A sends to B's public endpoint, A's NAT creates a mapping for B's address, so B's packets to A are allowed in. B does
+the same, so after a few rounds both sides receive each other's packets. Each client records the peer ids it received
+from; the lobby screen shows a player as <strong>Reachable</strong> only after a packet from it has arrived.</p>
+<div class="NOTE">
+<h5>Note</h5>
+<p>Hole punching usually does not work between two clients behind the <strong>same</strong> NAT, because many routers do not support
+sending to their own public address (hairpinning). That is why each client also reports its <code>LocalEndpoint</code>. The
+sample <code>Peer.GetEndpointForUser</code> chooses the endpoint:</p>
+<pre><code class="lang-csharp">public bool InSameNetwork(User user) =&gt; LocalEndpoint is not null &amp;&amp; Equals(Endpoint.Address, user.IP);
+public IPEndPoint GetEndpointForUser(User user) =&gt; InSameNetwork(user) ? LocalEndpoint : Endpoint;
+</code></pre>
+<p>If the peer's public address is the same as the client's own public address, they are on the same network and the
+LAN endpoint is used.</p>
+</div>
+<h3 id="ready">Ready</h3>
+<p>A player can only toggle ready (<code>PUT /entry/ready</code>) when all other players are connected and reachable. The server
+considers the lobby ready when at least two connected players are ready and every spectator is connected. A ready lobby
+no longer accepts entries and is no longer listed.</p>
+<h2 id="creating-the-session">Creating the session</h2>
+<p>When the polled lobby reports <code>Ready</code>, the client (<code>Scenes/LobbyScene.cs</code>) stops the timers and closes the lobby UDP
+socket, which frees the port. Then it builds a remote session bound to the same port:</p>
+<pre><code class="lang-csharp">// SpaceWar.Lobby/Scenes/LobbyScene.cs (simplified)
+var players = lobbyInfo.Players
+    .Select(player =&gt;
+        player.PeerId == user.PeerId
+            ? NetcodePlayer.CreateLocal()
+            : NetcodePlayer.CreateRemote(player.GetEndpointForUser(user)))
+    .ToList();
+
+// spectators that the server assigned to this player
+if (lobbyInfo.SpectatorMapping.SingleOrDefault(m =&gt; m.Host == user.PeerId)
+    is { Watchers: { Length: &gt; 0 } spectatorIds })
+{
+    players.AddRange(lobbyInfo.Spectators
+        .Where(s =&gt; spectatorIds.Contains(s.PeerId))
+        .Select(s =&gt; NetcodePlayer.CreateSpectator(s.GetEndpointForUser(user))));
+}
+
+var session = RollbackNetcode
+    .WithInputType&lt;PlayerInputs&gt;()
+    .WithPort(Config.LocalPort) // the port used for hole punching
+    .WithInputDelayFrames(2)
+    .WithPlayers(players)
+    .ForRemote()
+    .Build();
+</code></pre>
+<p>A spectator builds its session with <code>.WithPlayerCount(playerCount).ForSpectator(hostEndpoint)</code>, using the endpoint of
+the player that hosts it according to the <code>SpectatorMapping</code>.</p>
+<p>Things to keep in mind when doing this in your own game:</p>
+<ul>
+<li><strong>Use the same port.</strong> The session must bind to the port that sent the punching packets
+(<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithPort_"><code>WithPort</code></a>). A new port has no NAT mapping, and the peers do
+not know it.</li>
+<li><strong>Use the same player order on every client.</strong> All clients take the players in the order returned by the server, so
+player 1 is the same person on every machine. Only the entry of the local client differs (local instead of remote).</li>
+<li><strong>Start soon.</strong> NAT mappings for UDP expire after some idle time. The sample creates the session right after the
+lobby is ready, and the session's own synchronization traffic then keeps the path open.</li>
+</ul>
+<p>From here on it is a normal Backdash session: set the handler, call <code>Start</code>, and run the game loop (the sample does it
+in <code>Scenes/BattleSessionScene.cs</code>). See <a href="engine_integration.html">Engine Integration</a>.</p>
+<h2 id="when-hole-punching-fails">When hole punching fails</h2>
+<p>Hole punching does not work on every network. It often fails when one of the peers is behind a symmetric NAT (common in
+mobile and carrier-grade NAT), or behind a firewall that blocks UDP. In the sample, this shows up as a player that stays
+<strong>Connected</strong> but never becomes <strong>Reachable</strong>, so nobody can start. If you create the session anyway, the connection
+fails during synchronization, which is reported through
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnPeerEvent_"><code>OnPeerEvent</code></a> with
+<a class="xref" href="../api/Backdash.PeerEvent.html"><code>PeerEvent.SynchronizationFailure</code></a> (see <a href="connection_events.html">Connection Events</a>).</p>
+<p>Your options:</p>
+<ul>
+<li><strong>Relay the traffic.</strong> Send the packets through a server that both peers can reach. Backdash sends through an
+<a class="xref" href="../api/Backdash.Network.Client.IPeerSocket.html"><code>IPeerSocket</code></a> that you can replace (see
+<a href="custom_transport.html">Custom Transport</a>), so the session can run on top of a relay. Check <a href="plugins.html">Plugins</a> for
+relay-based options, such as Steam.</li>
+<li><strong>Port forwarding.</strong> A player who forwards the game UDP port on their router is reachable directly.</li>
+<li><strong>Give feedback.</strong> Detect the failure early (as the lobby screen does) and tell the players, instead of letting the
+session time out.</li>
+</ul>
+<h2 id="running-the-samples-locally">Running the samples locally</h2>
+<h3 id="server">Server</h3>
+<p>You need the <a href="https://dotnet.microsoft.com/en-us/download">.NET 10 SDK</a>. The server is a git submodule, so fetch it
+first:</p>
+<pre><code class="lang-bash">git submodule update --init --recursive
+</code></pre>
+<p>Then run it from <code>samples/LobbyServer/src/LobbyServer</code>:</p>
+<pre><code class="lang-bash">dotnet run
+</code></pre>
+<p>Or with Docker, from the same directory:</p>
+<pre><code class="lang-bash">docker compose up
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Port</th>
+<th>Protocol</th>
+<th>Use</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>9999</code></td>
+<td>HTTP</td>
+<td>Lobby API. The API docs (Swagger) are at <code>http://localhost:9999/docs</code></td>
+</tr>
+<tr>
+<td><code>8888</code></td>
+<td>UDP</td>
+<td>Endpoint registration (<code>UdpPort</code> in <code>appsettings.json</code>)</td>
+</tr>
+</tbody>
+</table>
+<h3 id="clients">Clients</h3>
+<p>The client reads <code>samples/SpaceWar.Lobby/appsettings.json</code>:</p>
+<pre><code class="lang-json">{
+    &quot;LobbyName&quot;: &quot;spacewar&quot;,
+    &quot;GameId&quot;: 0,
+    &quot;LocalPort&quot;: 9000,
+    &quot;ServerUrl&quot;: &quot;https://lobby-server.fly.dev&quot;,
+    &quot;ServerUdpPort&quot;: 8888
+}
+</code></pre>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>The default <code>ServerUrl</code> points to a hosted instance of the sample server, which may not be available. To use your
+local server, pass <code>-ServerUrl http://localhost:9999</code>.</p>
+</div>
+<p>Every setting can be overridden on the command line (<code>-LocalPort</code>, <code>-ServerUrl</code>, <code>-ServerUdpPort</code>, <code>-Username</code>,
+<code>-GameId</code>). Each client on the same machine needs a different <code>-LocalPort</code>. For example, in two terminals:</p>
+<pre><code class="lang-bash">dotnet run --project samples/SpaceWar.Lobby -- -LocalPort 9000 -ServerUrl http://localhost:9999
+dotnet run --project samples/SpaceWar.Lobby -- -LocalPort 9001 -ServerUrl http://localhost:9999
+</code></pre>
+<p>In each window, confirm the lobby name and the username with <strong>Enter</strong>, choose <strong>Play</strong> or <strong>Spectate</strong>, and once the
+other player shows as reachable press <strong>Enter</strong> to get ready.</p>
+<p>There are also helper scripts in
+<a href="https://github.com/Delta3-Studio/Backdash/tree/master/samples/SpaceWar.Lobby/scripts"><code>samples/SpaceWar.Lobby/scripts</code></a>
+(<code>windows/*.cmd</code> and <code>linux/*.sh</code>) that build the client in Release, start the local server (<code>start_server</code>) and open 2
+to 6 clients (<code>start_2peers</code> ... <code>start_6peers</code>). For JetBrains Rider, <code>samples/.run</code> contains the run configurations
+<code>SpaceWar.Lobby (local 9100)</code> and <code>SpaceWar.Lobby (local 9101)</code>, which use the local server with <code>-GameId 99</code>.</p>
+<h2 id="see-also">See also</h2>
+<ul>
+<li><a href="engine_integration.html">Engine Integration</a></li>
+<li><a href="connection_events.html">Connection Events</a></li>
+<li><a href="custom_transport.html">Custom Transport</a></li>
+<li><a href="plugins.html">Plugins</a></li>
+<li><a href="network_testing.html">Network Testing</a></li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/lobby.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

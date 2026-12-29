@@ -1,0 +1,784 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Connection Events and Network Stats | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Connection Events and Network Stats | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/connection_events.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="connection-events-and-network-stats">Connection Events and Network Stats</h1>
+
+<p>A remote session talks to its peers in the background, but your game is told about everything that happens through
+the <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html"><code>INetcodeSessionHandler</code></a> callbacks. This page covers:</p>
+<ul>
+<li>the peer events raised while connecting, synchronizing, and disconnecting</li>
+<li>how disconnection works and what your simulation sees afterward</li>
+<li>how to read connection status and network statistics for a HUD or debug overlay</li>
+<li>input delay (fixed and dynamic) and time synchronization</li>
+</ul>
+<div class="NOTE">
+<h5>Note</h5>
+<p>Peer events and time sync callbacks are raised only by online sessions
+(<a class="xref" href="../api/Backdash.SessionMode.html"><code>SessionMode.Remote</code></a> and <a class="xref" href="../api/Backdash.SessionMode.html"><code>SessionMode.Spectator</code></a>).
+Local, SyncTest, and Replay sessions never call
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnPeerEvent_"><code>OnPeerEvent</code></a> or
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_TimeSync_"><code>TimeSync</code></a>. See <a href="session_modes.html">Session Modes</a>.</p>
+</div>
+<h2 id="peer-events">Peer events</h2>
+<p>Backdash reports connection changes through
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnPeerEvent_"><code>INetcodeSessionHandler.OnPeerEvent</code></a>:</p>
+<pre><code class="lang-csharp">void OnPeerEvent(NetcodePlayer player, in PeerEventInfo evt);
+</code></pre>
+<p><code>player</code> is the <a class="xref" href="../api/Backdash.NetcodePlayer.html"><code>NetcodePlayer</code></a> the event is about. It can be a remote player or a
+spectator. In a spectator session, it is the host you are watching.
+<a class="xref" href="../api/Backdash.PeerEventInfo.html"><code>PeerEventInfo</code></a> carries the event <a class="xref" href="../api/Backdash.PeerEventInfo.html#Backdash_PeerEventInfo_Type"><code>Type</code></a> and, for
+some events, a payload. Only the payload that matches <code>Type</code> holds meaningful data.</p>
+<p>The protocol code (running in the background) queues the events. The session delivers them on your game thread when
+you call <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_BeginFrame_"><code>BeginFrame</code></a>, so it is safe to touch game objects from the
+handler.</p>
+<table>
+<thead>
+<tr>
+<th><a class="xref" href="../api/Backdash.PeerEvent.html"><code>PeerEvent</code></a></th>
+<th>Payload</th>
+<th>When it is raised</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Connected</code></td>
+<td>none</td>
+<td>The first valid synchronization reply from the peer arrives (the handshake succeeded). Raised once per connection.</td>
+</tr>
+<tr>
+<td><code>Synchronizing</code></td>
+<td><a class="xref" href="../api/Backdash.SynchronizingEventInfo.html"><code>Synchronizing</code></a>: <code>CurrentStep</code>, <code>TotalSteps</code>, <code>Ping</code></td>
+<td>After each synchronization round trip except the last. <code>TotalSteps</code> is <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_NumberOfSyncRoundTrips"><code>NumberOfSyncRoundTrips</code></a>. <code>Ping</code> is the last round trip in ms.</td>
+</tr>
+<tr>
+<td><code>Synchronized</code></td>
+<td><a class="xref" href="../api/Backdash.SynchronizedEventInfo.html"><code>Synchronized</code></a>: <code>Ping</code></td>
+<td>All round trips completed. <code>Ping</code> is the average round trip time in ms. In a spectator session, this also starts the session.</td>
+</tr>
+<tr>
+<td><code>SynchronizationFailure</code></td>
+<td>none</td>
+<td>The peer did not answer after <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_MaxSyncRetries"><code>MaxSyncRetries</code></a> synchronization requests.</td>
+</tr>
+<tr>
+<td><code>ConnectionInterrupted</code></td>
+<td><a class="xref" href="../api/Backdash.ConnectionInterruptedEventInfo.html"><code>ConnectionInterrupted</code></a>: <code>DisconnectTimeout</code></td>
+<td>No packet arrived from a running peer for <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_DisconnectNotifyStart"><code>DisconnectNotifyStart</code></a>. Also raised when a connection begins a graceful shutdown.</td>
+</tr>
+<tr>
+<td><code>ConnectionResumed</code></td>
+<td>none</td>
+<td>A packet arrives again after <code>ConnectionInterrupted</code>.</td>
+</tr>
+<tr>
+<td><code>Disconnected</code></td>
+<td>none</td>
+<td>The peer timed out, asked to disconnect, or was disconnected locally. See <a href="#disconnection">Disconnection</a>.</td>
+</tr>
+<tr>
+<td><code>ChecksumMismatch</code></td>
+<td><a class="xref" href="../api/Backdash.ChecksumMismatchEventInfo.html"><code>ChecksumMismatch</code></a>: <code>MismatchFrame</code>, <code>LocalChecksum</code>, <code>RemoteChecksum</code></td>
+<td>The periodic consistency check found that a confirmed frame has a different state checksum on the two peers (a desync).</td>
+</tr>
+</tbody>
+</table>
+<p><code>PeerEventInfo</code> and its payloads override <code>ToString()</code>, so <code>$&quot;{evt}&quot;</code> is a convenient way to log any event.</p>
+<h3 id="synchronization">Synchronization</h3>
+<p>When a remote session starts, it exchanges a number of round trips with every peer before the game begins:</p>
+<ol>
+<li><code>Connected</code> is raised once the peer answers.</li>
+<li><code>Synchronizing</code> is raised for each round trip. Use <code>CurrentStep / (float)TotalSteps</code> as a progress bar.</li>
+<li><code>Synchronized</code> is raised when that peer is ready.</li>
+<li><a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnSessionStart_"><code>OnSessionStart</code></a> is called once every peer is synchronized.</li>
+</ol>
+<p>If a remote <strong>player</strong> fails to synchronize (<code>SynchronizationFailure</code>), the session does not start. Show an error and
+dispose of the session, or let the player retry. A <strong>spectator</strong> that fails is removed from the session. In a spectator
+session, failing to synchronize with the host closes the session.</p>
+<p>The synchronization timing is controlled by <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html"><code>ProtocolOptions</code></a>:
+<code>NumberOfSyncRoundTrips</code> (default <code>10</code>), <code>MaxSyncRetries</code> (default <code>64</code>), <code>SyncFirstRetryInterval</code> (default <code>500ms</code>), and
+<code>SyncRetryInterval</code> (default <code>1000ms</code>). See <a href="configuration.html">Configuration</a>.</p>
+<h3 id="checksum-mismatch">Checksum mismatch</h3>
+<p><code>ChecksumMismatch</code> means the two simulations diverged. The game can no longer be trusted, so the remote session closes
+itself after raising this event (if the peer is a spectator, only that spectator is removed). Log the payload together
+with your state for that frame and fix the source of non-determinism. The consistency check is configured with
+<code>ConsistencyCheckEnabled</code>, <code>ConsistencyCheckInterval</code>, <code>ConsistencyCheckDistance</code>, and <code>ConsistencyCheckTimeout</code> in
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html"><code>ProtocolOptions</code></a>.</p>
+<div class="TIP">
+<h5>Tip</h5>
+<p>The best way to find desyncs is before they reach the network. See
+<a href="troubleshooting.html#use-synctest-to-find-desynchronization">Use SyncTest to Find Desynchronization</a>.</p>
+</div>
+<h2 id="disconnection">Disconnection</h2>
+<h3 id="timeouts">Timeouts</h3>
+<p>Every running connection tracks the time since the last packet it received from the peer. Packets arrive constantly
+during a match, and keep-alive packets are sent when there is nothing else to send
+(<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_KeepAliveInterval"><code>KeepAliveInterval</code></a>, default <code>200ms</code>).</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_DisconnectNotifyStart"><code>DisconnectNotifyStart</code></a></td>
+<td><code>750ms</code></td>
+<td>Silence before <code>ConnectionInterrupted</code> is raised.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_DisconnectTimeout"><code>DisconnectTimeout</code></a></td>
+<td><code>5000ms</code></td>
+<td>Silence before the peer is disconnected and <code>Disconnected</code> is raised.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_DisconnectTimeoutEnabled"><code>DisconnectTimeoutEnabled</code></a></td>
+<td><code>true</code></td>
+<td>When <code>false</code> (or <code>DisconnectTimeout</code> is zero), peers are never disconnected automatically.</td>
+</tr>
+</tbody>
+</table>
+<p><code>DisconnectNotifyStart</code> must be smaller than <code>DisconnectTimeout</code>. The <code>DisconnectTimeout</code> in the
+<code>ConnectionInterrupted</code> payload is the time left before the disconnection
+(<code>DisconnectTimeout - DisconnectNotifyStart</code>), so you can show a countdown.</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithDisconnectNotifyStart(TimeSpan.FromSeconds(2))
+    .WithDisconnectTimeout(TimeSpan.FromSeconds(5))
+    // ...
+    .Build();
+</code></pre>
+<p>The sequence for a peer whose connection drops is:</p>
+<ol>
+<li><code>ConnectionInterrupted</code> after <code>DisconnectNotifyStart</code> of silence.</li>
+<li>Either <code>ConnectionResumed</code>, when packets arrive again, or</li>
+<li><code>Disconnected</code> after <code>DisconnectTimeout</code> of silence.</li>
+</ol>
+<div class="NOTE">
+<h5>Note</h5>
+<p>While a peer is interrupted, its <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_GetPlayerStatus_"><code>GetPlayerStatus</code></a> is still
+<code>Connected</code>. The session keeps predicting the peer's inputs until the prediction window is full. After that,
+<a class="xref" href="../api/Backdash.INetcodeSession-1.html#Backdash_INetcodeSession_1_AddLocalInput_"><code>AddLocalInput</code></a> returns
+<a class="xref" href="../api/Backdash.ResultCode.html"><code>ResultCode.PredictionThreshold</code></a> and your game should stop advancing frames until the
+peer comes back or is disconnected.</p>
+</div>
+<p>A peer that closes its session or drops you stops sending packets, so in most cases you notice it through these
+timeouts. A connection can also be closed for other reasons:</p>
+<ul>
+<li>The peer's input messages carry a disconnect request.</li>
+<li>A consistency check request goes unanswered for longer than
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_ConsistencyCheckTimeout"><code>ConsistencyCheckTimeout</code></a>.</li>
+<li>In a spectator session, no input arrives from the host for <code>DisconnectTimeout</code>. In this case the session closes.</li>
+</ul>
+<h3 id="disconnecting-a-player-yourself">Disconnecting a player yourself</h3>
+<p>Call <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_DisconnectPlayer_"><code>DisconnectPlayer</code></a> to drop a remote player, for example when
+your matchmaking service tells you the player left or was kicked:</p>
+<pre><code class="lang-csharp">session.DisconnectPlayer(remotePlayer);
+</code></pre>
+<p>Only players of type <a class="xref" href="../api/Backdash.PlayerType.html"><code>PlayerType.Remote</code></a> are affected. Calling it for a local player, or
+for a player that is already disconnected, does nothing. You receive <code>Disconnected</code> for that player right away, and the
+connection to it is closed after <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_ShutdownTime"><code>ShutdownTime</code></a> (default
+<code>100ms</code>). The other peer stops receiving packets from you and detects the disconnection through its own timeouts.</p>
+<h3 id="what-the-game-sees-after-a-disconnection">What the game sees after a disconnection</h3>
+<p>When a remote player is disconnected, the session marks its input queue as disconnected from the last frame it
+received from that player. If your simulation is already past that frame, the session rolls back and resimulates from
+it. From then on, the inputs for that player are:</p>
+<ul>
+<li><a class="xref" href="../api/Backdash.SynchronizedInput-1.html#Backdash_SynchronizedInput_1_Disconnected"><code>SynchronizedInput&lt;TInput&gt;.Disconnected</code></a> is <code>true</code></li>
+<li><a class="xref" href="../api/Backdash.SynchronizedInput-1.html#Backdash_SynchronizedInput_1_Input"><code>SynchronizedInput&lt;TInput&gt;.Input</code></a> is <code>default(TInput)</code></li>
+</ul>
+<p>The other players keep playing. Use the <code>Disconnected</code> flag to decide what a disconnected character does, for example
+standing still, being controlled by an AI, or being removed from the match:</p>
+<pre><code class="lang-csharp">session.SynchronizeInputs();
+
+var inputs = session.CurrentSynchronizedInputs;
+for (var i = 0; i &lt; inputs.Length; i++)
+{
+    if (inputs[i].Disconnected)
+        gameState.Ships[i].Freeze(); // your game logic
+    else
+        gameState.Ships[i].Update(inputs[i].Input);
+}
+</code></pre>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>Make that decision from the <code>Disconnected</code> flag inside your simulation, not from <code>OnPeerEvent</code>. The flag is part of
+the synchronized input, so all peers see the change on the same frame and stay deterministic. The peer event is
+only a notification, and each peer receives it at a different time.</p>
+</div>
+<div class="NOTE">
+<h5>Note</h5>
+<p><code>Disconnected</code> is reported once per remote player, and no other event is reported for that player after it.</p>
+</div>
+<h2 id="player-connection-status">Player connection status</h2>
+<p><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_GetPlayerStatus_"><code>INetcodeSession.GetPlayerStatus</code></a> returns the current
+<a class="xref" href="../api/Backdash.Network.PlayerConnectionStatus.html"><code>PlayerConnectionStatus</code></a> of a player. Use it when you want to draw the
+status every frame instead of tracking events:</p>
+<table>
+<thead>
+<tr>
+<th>Status</th>
+<th>Meaning</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Unknown</code></td>
+<td>The player is not part of this session.</td>
+</tr>
+<tr>
+<td><code>Local</code></td>
+<td>A local player.</td>
+</tr>
+<tr>
+<td><code>Syncing</code></td>
+<td>A remote peer that is still synchronizing.</td>
+</tr>
+<tr>
+<td><code>Connected</code></td>
+<td>A running remote peer (also while its connection is interrupted).</td>
+</tr>
+<tr>
+<td><code>Disconnected</code></td>
+<td>A remote peer or spectator that was disconnected or removed from the session.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">foreach (var player in session.GetPlayers())
+{
+    if (player.IsRemote())
+        DrawStatus(player, session.GetPlayerStatus(player));
+}
+</code></pre>
+<h2 id="network-stats">Network stats</h2>
+<h3 id="session-wide-values">Session-wide values</h3>
+<p><a class="xref" href="../api/Backdash.INetcodeSession.html"><code>INetcodeSession</code></a> also implements
+<a class="xref" href="../api/Backdash.INetcodeSessionInfo.html"><code>INetcodeSessionInfo</code></a>, which exposes a few values that are cheap to read every
+frame:</p>
+<table>
+<thead>
+<tr>
+<th>Property</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_MaxPing"><code>MaxPing</code></a></td>
+<td>Highest round trip time, in milliseconds, among the remote players.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_FramesBehind"><code>FramesBehind</code></a></td>
+<td>Current frame minus the last confirmed frame: the number of frames that are still predicted and may be rolled back.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_RollbackFrames"><code>RollbackFrames</code></a></td>
+<td>A smoothed <code>FramesBehind</code>, updated each frame. Use it as a &quot;rollback&quot; indicator. The smoothing is set with <a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_RollbackFramesSmoothFactor"><code>RollbackFramesSmoothFactor</code></a> (default <code>0.2</code>).</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_DynamicFrameDelay"><code>DynamicFrameDelay</code></a></td>
+<td>Input delay currently added by <a href="#dynamic-frame-delay">dynamic frame delay</a>.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_CurrentFrame"><code>CurrentFrame</code></a></td>
+<td>The current frame.</td>
+</tr>
+</tbody>
+</table>
+<p>The SpaceWar sample draws its stats line from these values:</p>
+<pre><code class="lang-csharp">var info = session.GetInfo();
+var stats = $&quot;ping: {info.MaxPing:f2}ms  rollback: {info.RollbackFrames.Frames}  delay: {info.DynamicFrameDelay.Frames}&quot;;
+</code></pre>
+<h3 id="per-peer-values">Per-peer values</h3>
+<p>Each <a class="xref" href="../api/Backdash.NetcodePlayer.html"><code>NetcodePlayer</code></a> has a
+<a class="xref" href="../api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_NetworkStats"><code>NetworkStats</code></a> object of type
+<a class="xref" href="../api/Backdash.PeerNetworkStats.html"><code>PeerNetworkStats</code></a>. This object is not updated automatically by default. Fill it
+in one of two ways:</p>
+<ul>
+<li>Call <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_UpdateNetworkStats_"><code>UpdateNetworkStats(player)</code></a> whenever you want fresh
+values. It works for remote players and spectators. It returns <code>false</code> (and sets <code>Valid</code> to <code>false</code>) for local
+players, unknown players, and while the session is still synchronizing.</li>
+<li>Enable <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_RemotePlayerStatsEnabled"><code>RemotePlayerStatsEnabled</code></a> with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithPlayerStats_"><code>WithPlayerStats()</code></a>. The session then updates the stats
+of every running remote peer on each frame.</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.PeerNetworkStats.html#Backdash_PeerNetworkStats_Valid"><code>Valid</code></a></td>
+<td><code>true</code> if the last update succeeded.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.PeerNetworkStats.html#Backdash_PeerNetworkStats_Ping"><code>Ping</code></a></td>
+<td>Round trip time in milliseconds, measured every <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_QualityReportInterval"><code>QualityReportInterval</code></a> (default <code>1s</code>).</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.PeerNetworkStats.html#Backdash_PeerNetworkStats_LocalFramesBehind"><code>LocalFramesBehind</code></a></td>
+<td>Local frame advantage estimate: how many frames this client is behind the peer (positive means the peer is ahead).</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.PeerNetworkStats.html#Backdash_PeerNetworkStats_RemoteFramesBehind"><code>RemoteFramesBehind</code></a></td>
+<td>The same estimate as reported by the peer: how many frames the peer is behind this client.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.PeerNetworkStats.html#Backdash_PeerNetworkStats_PendingInputCount"><code>PendingInputCount</code></a></td>
+<td>Local inputs sent to the peer but not yet acknowledged.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.PeerNetworkStats.html#Backdash_PeerNetworkStats_LastAckedFrame"><code>LastAckedFrame</code></a></td>
+<td>Last frame of local input that the peer acknowledged.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.PeerNetworkStats.html#Backdash_PeerNetworkStats_Send"><code>Send</code></a> / <a class="xref" href="../api/Backdash.PeerNetworkStats.html#Backdash_PeerNetworkStats_Received"><code>Received</code></a></td>
+<td>Traffic data, see below.</td>
+</tr>
+</tbody>
+</table>
+<p><code>Send</code> and <code>Received</code> are <a class="xref" href="../api/Backdash.PeerNetworkStats.PackagesInfo.html"><code>PackagesInfo</code></a> objects. <code>LastFrame</code> (the last
+input frame sent or received) is always filled. The traffic fields need package stats, enabled with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithNetworkPackageStats_"><code>WithNetworkPackageStats()</code></a>
+(<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_NetworkPackageStatsEnabled"><code>NetworkPackageStatsEnabled</code></a>). They are
+recalculated every <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_NetworkPackageStatsInterval"><code>NetworkPackageStatsInterval</code></a>
+(default <code>1s</code>):</p>
+<table>
+<thead>
+<tr>
+<th>Field</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>TotalBytes</code></td>
+<td>Total bytes transferred, including an estimate of the UDP/IP headers (<a class="xref" href="../api/Backdash.Data.ByteSize.html"><code>ByteSize</code></a>).</td>
+</tr>
+<tr>
+<td><code>Count</code></td>
+<td>Total number of packets.</td>
+</tr>
+<tr>
+<td><code>PackagesPerSecond</code></td>
+<td>Average packets per second since the connection started.</td>
+</tr>
+<tr>
+<td><code>Bandwidth</code></td>
+<td>Average bytes per second since the connection started (<a class="xref" href="../api/Backdash.Data.ByteSize.html"><code>ByteSize</code></a>).</td>
+</tr>
+<tr>
+<td><code>LastTime</code></td>
+<td>Time elapsed since the last packet.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithPlayerStats()          // update NetcodePlayer.NetworkStats every frame
+    .WithNetworkPackageStats()  // also fill Send/Received traffic data
+    // ...
+    .Build();
+
+// in your debug overlay
+var peer = remotePlayer.NetworkStats;
+if (peer.Valid)
+{
+    DrawText($&quot;ping: {peer.Ping:f1}ms advantage: {peer.LocalFramesBehind.Frames}&quot;);
+    DrawText($&quot;out: {peer.Send.Bandwidth.KibiBytes:f2} KiB/s in: {peer.Received.Bandwidth.KibiBytes:f2} KiB/s&quot;);
+}
+</code></pre>
+<div class="NOTE">
+<h5>Note</h5>
+<p>Package stats add some work for every packet. Enable them for development builds and debug overlays. The
+ConsoleGame sample shows all of these fields in its debug view.</p>
+</div>
+<h2 id="input-delay">Input delay</h2>
+<p>Input delay makes your local inputs take effect a few frames later. That gives remote inputs more time to arrive, so
+fewer frames are mispredicted and rolled back, at the cost of responsiveness. The total input delay for a local player
+is the sum of a fixed part and a dynamic part:</p>
+<ul>
+<li><a class="xref" href="../api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_InputFixedDelay"><code>NetcodePlayer.InputFixedDelay</code></a>: set by configuration or by your game.</li>
+<li><a class="xref" href="../api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_InputDynamicDelay"><code>NetcodePlayer.InputDynamicDelay</code></a>: set by the session from the ping.</li>
+<li><a class="xref" href="../api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_InputDelay"><code>NetcodePlayer.InputDelay</code></a>: the total currently applied.</li>
+</ul>
+<h3 id="fixed-frame-delay">Fixed frame delay</h3>
+<p>Set the initial value with <a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_InputDelayFrames"><code>InputDelayFrames</code></a> (default <code>2</code>)
+or <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithInputDelayFrames_"><code>WithInputDelayFrames</code></a>. Change it at runtime with
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_SetFrameDelay_"><code>SetFrameDelay</code></a>, for example from an options menu:</p>
+<pre><code class="lang-csharp">session.SetFrameDelay(localPlayer, 3); // a single local player
+session.SetFrameDelay(3);              // every local player
+</code></pre>
+<p>Delay applies only to local players. Values for remote players are ignored.</p>
+<div class="WARNING">
+<h5>Warning</h5>
+<p><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_InputQueueLength"><code>InputQueueLength</code></a> must be at least
+<code>PredictionFrames + InputDelayFrames + MaxDynamicFrameDelay + 1</code>. This is checked when the session is built, but not
+when you call <code>SetFrameDelay</code>. If you let players raise the delay at runtime, size <code>InputQueueLength</code> for the
+largest delay you allow.</p>
+</div>
+<h3 id="dynamic-frame-delay">Dynamic frame delay</h3>
+<p>Dynamic frame delay is <strong>enabled by default</strong> in remote sessions. On every frame, the session sets the dynamic delay
+for all local players to:</p>
+<pre><code>min(floor(MaxPing / DynamicFrameDelayPing), MaxDynamicFrameDelay)
+</code></pre>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Builder</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_DynamicFrameDelayEnabled"><code>DynamicFrameDelayEnabled</code></a></td>
+<td><code>true</code></td>
+<td><code>Configure(o =&gt; o.DynamicFrameDelayEnabled = false)</code></td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_DynamicFrameDelayPing"><code>DynamicFrameDelayPing</code></a></td>
+<td><code>100</code></td>
+<td><a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithDynamicFrameDelayPing_"><code>WithDynamicFrameDelayPing</code></a></td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_MaxDynamicFrameDelay"><code>MaxDynamicFrameDelay</code></a></td>
+<td><code>5</code></td>
+<td><a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithMaxDynamicFrameDelay_"><code>WithMaxDynamicFrameDelay</code></a></td>
+</tr>
+</tbody>
+</table>
+<p>With the defaults, each full 100ms of round trip time adds one frame of delay, up to 5 frames, on top of the fixed
+delay. A 250ms ping adds 2 frames. Setting <code>DynamicFrameDelayPing</code> or <code>MaxDynamicFrameDelay</code> to <code>0</code> also disables the
+feature. Read the current value from
+<a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_DynamicFrameDelay"><code>INetcodeSessionInfo.DynamicFrameDelay</code></a>.</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithInputDelayFrames(1)
+    .WithDynamicFrameDelayPing(60)  // one extra frame for each 60ms of ping
+    .WithMaxDynamicFrameDelay(3)    // never more than 3 extra frames
+    // ...
+    .Build();
+</code></pre>
+<div class="TIP">
+<h5>Tip</h5>
+<p>See <a href="getting_started.html#tuning-your-application-input-delay-and-prediction">Tuning Your Application: Input Delay and Prediction</a>
+for guidance on choosing values.</p>
+</div>
+<h2 id="time-synchronization">Time synchronization</h2>
+<p>Two peers start at slightly different times and may run at slightly different speeds. When one client keeps running
+ahead of the other, the client that is behind has to roll back much more often, which is unfair and looks bad. Backdash
+measures the frame advantage on both sides (the <code>LocalFramesBehind</code> and <code>RemoteFramesBehind</code> stats) and, when both
+peers agree that this client is ahead, it calls
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_TimeSync_"><code>INetcodeSessionHandler.TimeSync</code></a>:</p>
+<pre><code class="lang-csharp">void TimeSync(FrameSpan framesAhead);
+</code></pre>
+<p><code>framesAhead</code> is how many frames this client should give up so the other side can catch up. Your game should slow
+down by that amount: keep calling <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_BeginFrame_"><code>BeginFrame</code></a> and rendering, but <strong>do
+not advance the simulation</strong> for that many frames (or that long).</p>
+<p>The SpaceWar sample converts the frames to a duration and skips simulation updates until it elapses:</p>
+<pre><code class="lang-csharp">TimeSpan sleepTime;
+
+public void TimeSync(FrameSpan framesAhead) =&gt;
+    sleepTime = framesAhead.Duration();
+
+public void Update(TimeSpan deltaTime)
+{
+    session.BeginFrame(); // keep the network running while waiting
+
+    if (sleepTime &gt; TimeSpan.Zero)
+    {
+        sleepTime -= deltaTime;
+        return; // skip input and simulation for this tick
+    }
+
+    // read local input, AddLocalInput, SynchronizeInputs, simulate, AdvanceFrame...
+}
+</code></pre>
+<p>With a fixed time step, you can count frames instead:</p>
+<pre><code class="lang-csharp">int framesToSkip;
+
+public void TimeSync(FrameSpan framesAhead) =&gt; framesToSkip = framesAhead.Frames;
+
+void FixedUpdate()
+{
+    session.BeginFrame();
+
+    if (framesToSkip &gt; 0)
+    {
+        framesToSkip--;
+        return;
+    }
+
+    // ...
+}
+</code></pre>
+<p>The ConsoleGame sample simply blocks the thread with <code>Thread.Sleep(framesAhead.Duration())</code>. That works for a demo,
+but it also freezes rendering and networking, so avoid it in a real game.</p>
+<div class="NOTE">
+<h5>Note</h5>
+<p>Skipping frames only on the client that is ahead is what makes time sync work. Do not call
+<code>AdvanceFrame</code> or <code>SynchronizeInputs</code> for the skipped frames.</p>
+</div>
+<h3 id="tuning">Tuning</h3>
+<p>The recommendation is computed from a window of recent frames and configured with
+<a class="xref" href="../api/Backdash.Options.TimeSyncOptions.html"><code>TimeSyncOptions</code></a> (<code>NetcodeOptions.TimeSync</code>), or with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ConfigureTimeSync_"><code>ConfigureTimeSync</code></a>:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.TimeSyncOptions.html#Backdash_Options_TimeSyncOptions_FrameWindowSize"><code>FrameWindowSize</code></a></td>
+<td><code>40</code></td>
+<td>Number of frames averaged to estimate the local and remote frame advantage.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.TimeSyncOptions.html#Backdash_Options_TimeSyncOptions_MinFrameAdvantage"><code>MinFrameAdvantage</code></a></td>
+<td><code>3</code></td>
+<td>Smaller differences are ignored: <code>TimeSync</code> is not called.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.TimeSyncOptions.html#Backdash_Options_TimeSyncOptions_MaxFrameAdvantage"><code>MaxFrameAdvantage</code></a></td>
+<td><code>9</code></td>
+<td>Upper limit of <code>framesAhead</code> in a single call.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.TimeSyncOptions.html#Backdash_Options_TimeSyncOptions_RequireIdleInput"><code>RequireIdleInput</code></a></td>
+<td><code>false</code></td>
+<td>Only recommend waiting when the recent local inputs did not change, so a pause does not break a motion input.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Options.TimeSyncOptions.html#Backdash_Options_TimeSyncOptions_MinUniqueFrames"><code>MinUniqueFrames</code></a></td>
+<td><code>10</code></td>
+<td>Number of recent inputs checked by <code>RequireIdleInput</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>After a <code>TimeSync</code> call, the session waits
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_SynchronizationInterval"><code>SynchronizationInterval</code></a> (default <code>240</code>) frames before
+it calls <code>TimeSync</code> again.</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .ConfigureTimeSync(o =&gt;
+    {
+        o.MinFrameAdvantage = 2;
+        o.RequireIdleInput = true;
+    })
+    // ...
+    .Build();
+</code></pre>
+<h2 id="example-connection-status-in-the-ui">Example: connection status in the UI</h2>
+<p>This handler keeps a small status record per remote player and draws it every frame. It combines events, for
+transitions and countdowns, with <code>GetPlayerStatus</code> and network stats, for current values.</p>
+<pre><code class="lang-csharp">using Backdash;
+using Backdash.Network;
+
+public sealed class PeerStatus
+{
+    public string Text = &quot;&quot;;
+    public DateTime? DisconnectAt;
+}
+
+public sealed partial class MyGame : INetcodeSessionHandler
+{
+    readonly INetcodeSession&lt;MyGameInput&gt; session;
+    readonly Dictionary&lt;NetcodePlayer, PeerStatus&gt; peers = [];
+
+    public void OnPeerEvent(NetcodePlayer player, in PeerEventInfo evt)
+    {
+        if (player.IsSpectator()) return;
+
+        if (!peers.TryGetValue(player, out var status))
+            peers[player] = status = new();
+
+        switch (evt.Type)
+        {
+            case PeerEvent.Connected:
+                status.Text = &quot;Connected&quot;;
+                break;
+            case PeerEvent.Synchronizing:
+                var progress = evt.Synchronizing.CurrentStep / (float)evt.Synchronizing.TotalSteps;
+                status.Text = $&quot;Synchronizing {progress:P0}&quot;;
+                break;
+            case PeerEvent.Synchronized:
+                status.Text = $&quot;Ready (ping {evt.Synchronized.Ping:f0}ms)&quot;;
+                break;
+            case PeerEvent.SynchronizationFailure:
+                status.Text = &quot;Could not connect&quot;;
+                break;
+            case PeerEvent.ConnectionInterrupted:
+                status.DisconnectAt = DateTime.UtcNow + evt.ConnectionInterrupted.DisconnectTimeout;
+                break;
+            case PeerEvent.ConnectionResumed:
+                status.DisconnectAt = null;
+                break;
+            case PeerEvent.Disconnected:
+                status.DisconnectAt = null;
+                status.Text = &quot;Disconnected&quot;;
+                break;
+            case PeerEvent.ChecksumMismatch:
+                status.Text = $&quot;Desync on frame {evt.ChecksumMismatch.MismatchFrame.Number}&quot;;
+                break;
+        }
+    }
+
+    // called by your renderer every frame
+    void DrawPeerStatus()
+    {
+        foreach (var (player, status) in peers)
+        {
+            var text = session.GetPlayerStatus(player) switch
+            {
+                PlayerConnectionStatus.Connected when status.DisconnectAt is { } at =&gt;
+                    $&quot;Connection lost, disconnecting in {Math.Max(0, (at - DateTime.UtcNow).TotalSeconds):f1}s&quot;,
+                PlayerConnectionStatus.Connected when session.UpdateNetworkStats(player) =&gt;
+                    $&quot;{player.NetworkStats.Ping:f0}ms&quot;,
+                _ =&gt; status.Text,
+            };
+
+            DrawText($&quot;P{player.Number}: {text}&quot;); // your UI code
+        }
+    }
+
+    // other INetcodeSessionHandler members...
+}
+</code></pre>
+<div class="TIP">
+<h5>Tip</h5>
+<p>Keep this kind of data in your <strong>non-game state</strong>. It must never be saved in <code>SaveState</code> or affect the simulation.
+See <a href="troubleshooting.html#isolate-game-state-from-non-game-state">Isolate Game State from Non-Game State</a>.</p>
+</div>
+<h2 id="see-also">See also</h2>
+<ul>
+<li><a href="configuration.html">Configuration</a> for all protocol and session options</li>
+<li><a href="network_testing.html">Testing Under Bad Network Conditions</a> to reproduce latency, jitter, and packet loss</li>
+<li><a href="lobby.html">Lobby</a> for connecting players over the internet</li>
+<li><a href="logging.html">Logging</a></li>
+</ul>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/connection_events.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

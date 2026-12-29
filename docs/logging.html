@@ -1,0 +1,426 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>Logging and Diagnostics | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="Logging and Diagnostics | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/logging.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="logging-and-diagnostics">Logging and Diagnostics</h1>
+
+<p>Backdash writes its own diagnostic log: connection handshakes, disconnections, rollbacks, prediction limits, consistency
+check failures, socket errors, and more. Each session has a logger configured by two things:</p>
+<ul>
+<li><a class="xref" href="../api/Backdash.Options.LoggerOptions.html"><code>LoggerOptions</code></a> (<code>NetcodeOptions.Logger</code>) choose <strong>what</strong> is logged and how each
+line is formatted.</li>
+<li>An <a class="xref" href="../api/Backdash.Core.ILogWriter.html"><code>ILogWriter</code></a> (<code>ServicesConfig&lt;TInput&gt;.LogWriter</code>) chooses <strong>where</strong> the lines go.
+The default writes to the console.</li>
+</ul>
+<h2 id="log-levels">Log levels</h2>
+<p><a class="xref" href="../api/Backdash.LogLevel.html"><code>LogLevel</code></a> values, from most to least verbose:</p>
+<table>
+<thead>
+<tr>
+<th>Level</th>
+<th>Prefix</th>
+<th>What Backdash logs at this level</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>Trace</code></td>
+<td><code>trc</code></td>
+<td>The most detailed messages, e.g. every confirmed frame pushed to an input listener and every matching checksum in a sync test.</td>
+</tr>
+<tr>
+<td><code>Debug</code></td>
+<td><code>dbg</code></td>
+<td>Step-by-step protocol and simulation flow: sync requests, consistency check requests and replies, rollbacks (<code>Catching up. rolling back N frames</code>), frame boundaries, player disconnection steps.</td>
+</tr>
+<tr>
+<td><code>Information</code></td>
+<td><code>inf</code></td>
+<td>General flow: players added, synchronization progress, keep-alive packets, time sync adjustments, shutdown. Fairly chatty.</td>
+</tr>
+<tr>
+<td><code>Warning</code></td>
+<td><code>warn</code></td>
+<td>Unexpected but recoverable events: a peer stopped sending packets, input rejected at the prediction barrier, invalid or dropped messages, socket errors, missing checksums.</td>
+</tr>
+<tr>
+<td><code>Error</code></td>
+<td><code>err</code></td>
+<td>Failures: state checksum mismatches, consistency check timeouts, socket send/receive errors, exceptions from plugins, state desyncs in sync tests.</td>
+</tr>
+<tr>
+<td><code>None</code></td>
+<td>—</td>
+<td>Nothing is logged.</td>
+</tr>
+</tbody>
+</table>
+<p>A message is written when its level is greater than or equal to <code>EnabledLevel</code>. The default <code>EnabledLevel</code> is
+<code>LogLevel.Warning</code> (<code>LogLevel.Information</code> when Backdash itself is compiled in Debug configuration; the NuGet package is
+a Release build).</p>
+<p>Set the level with <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithLogLevel_"><code>WithLogLevel</code></a>:</p>
+<pre><code class="lang-csharp">using Backdash;
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithLogLevel(LogLevel.Debug)
+    .Build();
+</code></pre>
+<p><code>WithLogLevel</code> has a second parameter, <code>appendLevel</code> (default <code>true</code>), that sets
+<a class="xref" href="../api/Backdash.Options.LoggerOptions.html#Backdash_Options_LoggerOptions_AppendLevel"><code>LoggerOptions.AppendLevel</code></a>.</p>
+<p>To disable logging completely, use <code>LogLevel.None</code>.</p>
+<h2 id="log-format">Log format</h2>
+<p>By default each line looks like <code>00:12.345 warn: &lt;message&gt;</code>. Use
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_ConfigureLogger_"><code>ConfigureLogger</code></a> to change the format:</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>EnabledLevel</code></td>
+<td><code>LogLevel.Warning</code></td>
+<td>Minimum level written.</td>
+</tr>
+<tr>
+<td><code>AppendTimestamps</code></td>
+<td><code>true</code></td>
+<td>Prepends the time elapsed since the session logger was created (on <code>Build</code>).</td>
+</tr>
+<tr>
+<td><code>TimestampFormat</code></td>
+<td><code>mm\:ss\.fff</code></td>
+<td><code>TimeSpan</code> format string of the timestamp.</td>
+</tr>
+<tr>
+<td><code>AppendLevel</code></td>
+<td><code>true</code></td>
+<td>Prepends the short level name (<code>trc</code>, <code>dbg</code>, <code>inf</code>, <code>warn</code>, <code>err</code>).</td>
+</tr>
+<tr>
+<td><code>AppendThreadId</code></td>
+<td><code>false</code></td>
+<td>Prepends the managed thread id, as <code>[id]</code>.</td>
+</tr>
+</tbody>
+</table>
+<pre><code class="lang-csharp">using Backdash;
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .ConfigureLogger(logger =&gt;
+    {
+        logger.EnabledLevel = LogLevel.Information;
+        logger.AppendThreadId = true;
+        logger.TimestampFormat = @&quot;hh\:mm\:ss\.fff&quot;;
+    })
+    .Build();
+</code></pre>
+<p><a class="xref" href="../api/Backdash.Options.LoggerOptions.html#Backdash_Options_LoggerOptions_RawLogs_"><code>RawLogs()</code></a> removes the timestamp, level and thread id, leaving only the
+message. This is useful when the destination adds its own metadata, like an engine console:</p>
+<pre><code class="lang-csharp">.ConfigureLogger(logger =&gt; logger.RawLogs())
+</code></pre>
+<div class="NOTE">
+<h5>Note</h5>
+<p><code>WithLogLevel</code> always sets <code>AppendLevel</code> (to <code>true</code> unless you pass <code>appendLevel: false</code>). If you call <code>RawLogs()</code>
+and also want to set the level, call <code>WithLogLevel(level, appendLevel: false)</code> or set <code>EnabledLevel</code> inside
+<code>ConfigureLogger</code>.</p>
+</div>
+<h2 id="log-writers">Log writers</h2>
+<p>The log writer receives each formatted line through
+<a class="xref" href="../api/Backdash.Core.ILogWriter.html#Backdash_Core_ILogWriter_Write_"><code>ILogWriter.Write(LogLevel level, char[] chars, int size)</code></a>. Backdash ships
+these writers:</p>
+<table>
+<thead>
+<tr>
+<th>Writer</th>
+<th>Builder method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.Core.ConsoleTextLogWriter.html"><code>ConsoleTextLogWriter</code></a></td>
+<td>default</td>
+<td>Writes to <code>Console.Out</code>.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Core.FileTextLogWriter.html"><code>FileTextLogWriter</code></a></td>
+<td><code>WithFileLogWriter</code></td>
+<td>Writes to a file.</td>
+</tr>
+<tr>
+<td>Delegate writer</td>
+<td><code>WithLogWriter(Action&lt;LogLevel, string&gt;)</code></td>
+<td>Calls your delegate with the level and the line as a <code>string</code>.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.Core.TextLogWriter.html"><code>TextLogWriter</code></a></td>
+<td>—</td>
+<td>Abstract base class for writers backed by any <code>TextWriter</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>Set any writer with <a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithLogWriter_"><code>WithLogWriter</code></a>, or with
+<code>ConfigureServices(s =&gt; s.LogWriter = ...)</code>.</p>
+<h3 id="file">File</h3>
+<p><a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithFileLogWriter_"><code>WithFileLogWriter(string? filename = null, bool append = true)</code></a>
+logs to a file:</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithLogLevel(LogLevel.Debug)
+    .WithFileLogWriter(&quot;logs/{{proc_id}}_{{timestamp}}.log&quot;, append: false)
+    .Build();
+</code></pre>
+<ul>
+<li>The file name supports two placeholders: <code>{{proc_id}}</code> (the process id) and <code>{{timestamp}}</code> (UTC time when the file
+is opened, as <code>yyyyMMddHHmmss</code>).</li>
+<li>When no name is given, <code>{{proc_id}}_{{timestamp}}.log</code> is used, in the current directory.</li>
+<li>Missing directories are created.</li>
+<li><code>append: false</code> overwrites an existing file.</li>
+<li>The stream is flushed on every line.</li>
+</ul>
+<div class="TIP">
+<h5>Tip</h5>
+<p>When you run several peers on the same machine, use <code>{{proc_id}}</code> in the file name so each process writes its own
+log. Comparing the logs of two peers side by side is the fastest way to see what happened during a desync or a
+disconnection.</p>
+</div>
+<h3 id="delegate">Delegate</h3>
+<p>To forward the log to an engine or another logging library, pass a delegate:</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithLogWriter((level, message) =&gt;
+    {
+        if (level &gt;= LogLevel.Error)
+            MyEngine.LogError(message);
+        else
+            MyEngine.Log(message);
+    })
+    .Build();
+</code></pre>
+<p>The delegate writer allocates a <code>string</code> per line and calls the delegate inside a lock, so it may be called from the
+session's background threads.</p>
+<h3 id="custom-writer">Custom writer</h3>
+<p>Implement <a class="xref" href="../api/Backdash.Core.ILogWriter.html"><code>ILogWriter</code></a> to avoid the string allocation or to control buffering.
+<code>chars</code> is a pooled buffer that is only valid during the call; copy what you need before returning.</p>
+<pre><code class="lang-csharp">using Backdash;
+using Backdash.Core;
+
+public sealed class MyLogWriter : ILogWriter
+{
+    readonly Lock locker = new();
+
+    public void Write(LogLevel level, char[] chars, int size)
+    {
+        lock (locker)
+        {
+            ReadOnlySpan&lt;char&gt; line = chars.AsSpan(0, size);
+            // write the line somewhere
+        }
+    }
+
+    public void Dispose()
+    {
+        // release the output
+    }
+}
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithLogWriter(new MyLogWriter()) // or .WithLogWriter&lt;MyLogWriter&gt;()
+    .Build();
+</code></pre>
+<p>To write to a <code>TextWriter</code>, inherit <a class="xref" href="../api/Backdash.Core.TextLogWriter.html"><code>TextLogWriter</code></a> and override its
+<code>TextWriter</code> property instead; it already handles locking and disposal.</p>
+<div class="WARNING">
+<h5>Warning</h5>
+<p><code>Write</code> can be called from multiple threads (the game loop and the session background tasks). Make it thread-safe.
+The writer may also be disposed when its session is disposed, so don't share one writer instance between sessions
+unless it tolerates that.</p>
+</div>
+<div class="NOTE">
+<h5>Note</h5>
+<p>Each log line is formatted into a fixed-size buffer (256 bytes in Release builds of Backdash, 1024 in Debug), so very
+long messages are truncated.</p>
+</div>
+<h2 id="network-statistics">Network statistics</h2>
+<p>Network statistics are not written to the log, but they help to diagnose connection problems. Each
+<a class="xref" href="../api/Backdash.NetcodePlayer.html"><code>NetcodePlayer</code></a> has a
+<a class="xref" href="../api/Backdash.NetcodePlayer.html#Backdash_NetcodePlayer_NetworkStats"><code>NetworkStats</code></a> (<a class="xref" href="../api/Backdash.PeerNetworkStats.html"><code>PeerNetworkStats</code></a>)
+with the ping, frame advantage, pending input count and last acknowledged frame. Refresh it with
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_UpdateNetworkStats_"><code>session.UpdateNetworkStats(player)</code></a>, or enable
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithPlayerStats_"><code>WithPlayerStats()</code></a> to have remote players updated on every
+frame.</p>
+<p>Package traffic statistics (<code>Send</code> and <code>Received</code>: package count, packages per second, total bytes and bandwidth) are
+only collected when enabled with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithNetworkPackageStats_"><code>WithNetworkPackageStats()</code></a>. They are recalculated
+every <code>ProtocolOptions.NetworkPackageStatsInterval</code> (1 second by default).</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithNetworkPackageStats()
+    .WithPlayerStats()
+    .ForRemote()
+    .Build();
+
+// later, e.g. in a debug overlay
+var stats = remotePlayer.NetworkStats;
+Console.WriteLine($&quot;ping: {stats.Ping:F0}ms, sent: {stats.Send.PackagesPerSecond:F1} pkg/s&quot;);
+</code></pre>
+<h2 id="debugging-with-logs">Debugging with logs</h2>
+<h3 id="connection-problems">Connection problems</h3>
+<p>Use <code>LogLevel.Information</code> or <code>LogLevel.Debug</code> while players connect. Look for:</p>
+<ul>
+<li>Sync request and synchronization progress messages: if the handshake never completes, the session raises
+<code>PeerEvent.SynchronizationFailure</code> after <code>ProtocolOptions.MaxSyncRetries</code> retries. Check that both peers use the
+right IP addresses and ports and that the UDP port is not blocked.</li>
+<li><code>Ignoring sync request from unknown endpoint</code>: a packet came from a peer that belongs to a different session (for
+example, a peer that restarted).</li>
+<li><code>endpoint has stopped receiving packets for ...</code>: printed at <code>Warning</code> level when the
+<a href="connection_events.html">connection is interrupted</a> and when the peer is disconnected. Tune the timing with
+<code>DisconnectNotifyStart</code> and <code>DisconnectTimeout</code> (see <a href="configuration.html#protocol-options">Configuration</a>).</li>
+<li><code>Socket send error</code> / <code>Socket rcv error</code>: problems with the socket itself.</li>
+</ul>
+<h3 id="desyncs">Desyncs</h3>
+<ul>
+<li>In remote sessions, the consistency check compares state checksums between peers. A mismatch is logged at <code>Error</code>
+level (<code>Invalid remote checksum on frame N</code>) and raises <code>PeerEvent.ChecksumMismatch</code>. A check that does not succeed
+within <code>ConsistencyCheckTimeout</code> is also logged at <code>Error</code> level, and the peer is disconnected.</li>
+<li>In a <a href="session_modes.html">sync test session</a>, a mismatch logs <code>Checksum for frame N does NOT match</code> at <code>Error</code> level,
+followed by both versions of the state when <code>LogStateOnDesync</code> is <code>true</code>. Use <code>UseJsonStateParser()</code> (or a custom
+<code>IStateStringParser</code>) to log the state as readable JSON, then diff the two dumps to find the field that is not
+deterministic.</li>
+<li>At <code>Debug</code> level you also see each rollback and its length, which helps to correlate a desync with the frames
+that were re-simulated.</li>
+</ul>
+<p>See <a href="troubleshooting.html">Troubleshooting</a> for common causes of desyncs.</p>
+<h3 id="prediction-barrier">Prediction barrier</h3>
+<p><code>Rejecting input for frame N from emulator: reached prediction barrier</code> (logged at <code>Warning</code>, then at <code>Information</code>
+while it continues) means the session already predicted <code>PredictionFrames</code> frames without receiving remote input, so
+<code>AddLocalInput</code> returns <code>ResultCode.PredictionThreshold</code>. This is normal for short network hiccups. If it happens often,
+check the ping in the network stats, and consider raising input delay or <code>PredictionFrames</code>.</p>
+<div class="TIP">
+<h5>Tip</h5>
+<p>Debug and Trace levels produce a lot of output. Enable them together with a file writer, and only while you
+investigate a problem: formatting is skipped when a level is disabled, so a high <code>EnabledLevel</code> keeps logging cheap.</p>
+</div>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/logging.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>

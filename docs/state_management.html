@@ -1,0 +1,578 @@
+<!DOCTYPE html>
+<html>
+  <head>
+    <meta charset="utf-8">
+      <title>State Management | Backdash Netcode </title>
+      <meta name="viewport" content="width=device-width, initial-scale=1.0">
+      <meta name="title" content="State Management | Backdash Netcode ">
+      
+      
+      <link rel="icon" href="../docs/images/favicon.ico">
+      <link rel="stylesheet" href="../public/docfx.min.css">
+      <link rel="stylesheet" href="../public/main.css">
+      <meta name="docfx:navrel" content="../toc.html">
+      <meta name="docfx:tocrel" content="toc.html">
+      
+      <meta name="docfx:rel" content="../">
+      
+      
+      <meta name="docfx:docurl" content="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/state_management.md/#L1">
+      <meta name="loc:inThisArticle" content="In this article">
+      <meta name="loc:searchResultsCount" content="{count} results for &quot;{query}&quot;">
+      <meta name="loc:searchNoResults" content="No results for &quot;{query}&quot;">
+      <meta name="loc:tocFilter" content="Filter by title">
+      <meta name="loc:nextArticle" content="Next">
+      <meta name="loc:prevArticle" content="Previous">
+      <meta name="loc:pagePrev" content="Previous">
+      <meta name="loc:pageNext" content="Next">
+      <meta name="loc:anchor" content="Anchor">
+      <meta name="loc:themeLight" content="Light">
+      <meta name="loc:themeDark" content="Dark">
+      <meta name="loc:themeAuto" content="Auto">
+      <meta name="loc:changeTheme" content="Change theme">
+      <meta name="loc:changeVersion" content="Change version">
+      <meta name="loc:changeLocale" content="Change locale">
+      <meta name="loc:changeMoniker" content="Change moniker">
+      <meta name="loc:copy" content="Copy">
+      <meta name="loc:downloadPdf" content="Download PDF">
+
+      <script type="module" src="./../public/docfx.min.js"></script>
+
+      <script>
+        const theme = localStorage.getItem('theme') || 'auto'
+        document.documentElement.setAttribute('data-bs-theme', theme === 'auto' ? (window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : theme)
+      </script>
+
+  </head>
+
+  <body class="tex2jax_ignore" data-layout="" data-yaml-mime="">
+    <header class="bg-body border-bottom">
+      <nav id="autocollapse" class="navbar navbar-expand-md" role="navigation">
+        <div class="container-xxl flex-nowrap">
+          <a class="navbar-brand" href="../index.html">
+            <img id="logo" class="svg" src="../docs/images/logo.png" alt="Backdash">
+            Backdash
+          </a>
+          <button class="btn btn-lg d-md-none border-0" type="button" data-bs-toggle="collapse" data-bs-target="#navpanel" aria-controls="navpanel" aria-expanded="false" aria-label="Toggle navigation">
+            <i class="bi bi-three-dots"></i>
+          </button>
+          <div class="collapse navbar-collapse" id="navpanel">
+            <div id="navbar">
+              <form class="search" role="search" id="search">
+                <i class="bi bi-search"></i>
+                <input class="form-control" id="search-query" type="search" disabled placeholder="Search" autocomplete="off" aria-label="Search">
+              </form>
+            </div>
+          </div>
+        </div>
+      </nav>
+    </header>
+
+    <main class="container-xxl">
+      <div class="toc-offcanvas">
+        <div class="offcanvas-md offcanvas-start" tabindex="-1" id="tocOffcanvas" aria-labelledby="tocOffcanvasLabel">
+          <div class="offcanvas-header">
+            <h5 class="offcanvas-title" id="tocOffcanvasLabel">Table of Contents</h5>
+            <button type="button" class="btn-close" data-bs-dismiss="offcanvas" data-bs-target="#tocOffcanvas" aria-label="Close"></button>
+          </div>
+          <div class="offcanvas-body">
+            <nav class="toc" id="toc"></nav>
+          </div>
+        </div>
+      </div>
+
+      <div class="content">
+        <div class="actionbar">
+          <button class="btn btn-lg border-0 d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#tocOffcanvas" aria-controls="tocOffcanvas" aria-expanded="false" aria-label="Show table of contents">
+            <i class="bi bi-list"></i>
+          </button>
+
+          <nav id="breadcrumb"></nav>
+        </div>
+
+        <article data-uid="">
+<h1 id="state-management">State Management</h1>
+
+<p>Backdash saves your game state every frame so it can roll back to an earlier frame and simulate it again. This page
+explains how those saved states are stored, how checksums are calculated and compared, and how you can read and load
+saved states yourself.</p>
+<p>It assumes you already implemented the <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_SaveState_"><code>SaveState</code></a> and
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_LoadState_"><code>LoadState</code></a> callbacks. If not, start with
+<a href="getting_started.html#implementing-your-save-and-load-state-handlers">Implementing your save and load state handlers</a>
+and see <a href="serialization.html">Serialization</a> for the binary reader and writer.</p>
+<h2 id="how-states-are-saved">How states are saved</h2>
+<p>On every <a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_AdvanceFrame_"><code>AdvanceFrame</code></a>, including the frames simulated again during a
+rollback, the session:</p>
+<ol>
+<li>Takes the next <a class="xref" href="../api/Backdash.Synchronizing.State.SavedState.html"><code>SavedState</code></a> slot from the
+<a class="xref" href="../api/Backdash.Synchronizing.State.IStateStore.html"><code>IStateStore</code></a>.</li>
+<li>Calls your <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_SaveState_"><code>SaveState</code></a> callback with a <code>BinaryBufferWriter</code> that
+writes into that slot.</li>
+<li>Computes the <a class="xref" href="../api/Backdash.Checksum.html"><code>Checksum</code></a> of the written bytes with the
+<a class="xref" href="../api/Backdash.Synchronizing.State.IChecksumProvider.html"><code>IChecksumProvider</code></a>.</li>
+</ol>
+<p>When a rollback is needed, the session finds the saved state of the frame to go back to and passes its bytes to your
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_LoadState_"><code>LoadState</code></a> callback.</p>
+<p>The default store, <a class="xref" href="../api/Backdash.Synchronizing.State.DefaultStateStore.html"><code>DefaultStateStore</code></a>, is a ring buffer: it
+allocates a fixed number of <code>SavedState</code> entries when the session is created and reuses them, overwriting the oldest
+state. After the first frames, saving a state doesn't allocate memory.</p>
+<h3 id="how-many-states-are-kept">How many states are kept</h3>
+<p>The number of saved states is the largest of these two values:</p>
+<ul>
+<li><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_PredictionFrames"><code>PredictionFrames</code></a> +
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_PredictionFramesOffset"><code>PredictionFramesOffset</code></a></li>
+<li><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_SaveStateCount"><code>SaveStateCount</code></a></li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Builder method</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>PredictionFrames</code></td>
+<td><code>WithPredictionFrames(int)</code></td>
+<td><code>16</code></td>
+<td>Max frames the session can predict ahead of the confirmed inputs.</td>
+</tr>
+<tr>
+<td><code>PredictionFramesOffset</code></td>
+<td><code>WithPredictionFramesOffset(int)</code></td>
+<td><code>2</code></td>
+<td>Extra saved states added to <code>PredictionFrames</code>.</td>
+</tr>
+<tr>
+<td><code>SaveStateCount</code></td>
+<td><code>WithSaveStateCount(int)</code></td>
+<td><code>0</code></td>
+<td>Overrides the number of saved states when it is greater than the sum above.</td>
+</tr>
+</tbody>
+</table>
+<p>With the defaults, the last 18 frames are kept. A rollback can never go further back than <code>PredictionFrames</code>, so the
+defaults are enough for online play.</p>
+<p>Keep more states only when you need to go back further yourself, e.g. to rewind a local session with
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadFrame_"><code>LoadFrame</code></a>. Prefer <code>SaveStateCount</code> for that, because raising
+<code>PredictionFrames</code> also lets the session predict further ahead, which makes the rollbacks longer.</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithSaveStateCount(120) // keep 2 seconds of states at 60 fps
+    .ForLocal()
+    .Build();
+</code></pre>
+<p>Some session modes have their own requirements:</p>
+<ul>
+<li><strong>SyncTest:</strong> <a class="xref" href="../api/Backdash.Options.SyncTestOptions-1.html#Backdash_Options_SyncTestOptions_1_CheckDistanceFrames"><code>CheckDistanceFrames</code></a> must be lower
+than the number of saved states, or the builder throws an <code>ArgumentOutOfRangeException</code>. Increase
+<code>SaveStateCount</code> for a larger check distance.</li>
+<li><strong>Replay:</strong> keeps at least
+<a class="xref" href="../api/Backdash.Synchronizing.SessionReplayControl.html#Backdash_Synchronizing_SessionReplayControl_MaxBackwardFrames"><code>MaxBackwardFrames</code></a> states (300 by default),
+so it can play backwards. See <a href="session_modes.html#replay">Session Modes</a>.</li>
+</ul>
+<h3 id="state-size-hint">State size hint</h3>
+<p>Each saved state has its own buffer, pre-allocated with
+<a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_StateSizeHint"><code>StateSizeHint</code></a> bytes (<code>512</code> by default). The buffer grows when
+your state is bigger, but setting the hint close to your real state size avoids those reallocations in the first
+frames:</p>
+<pre><code class="lang-csharp">using Backdash.Data;
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithStateSizeHint(ByteSize.FromKibiBytes(4)) // or .WithStateSizeHint(4096)
+    .Build();
+</code></pre>
+<p>The builder method never sets the hint below 8 bytes. To find your state size, read
+<a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_CurrentStateSize"><code>CurrentStateSize</code></a> on a running session.</p>
+<h3 id="custom-state-store">Custom state store</h3>
+<p>You can replace the state store by implementing
+<a class="xref" href="../api/Backdash.Synchronizing.State.IStateStore.html"><code>IStateStore</code></a> and registering it with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithStateStore_"><code>WithStateStore</code></a>:</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithStateStore(new MyStateStore())
+    .Build();
+</code></pre>
+<p>The session calls <code>Initialize</code> once with the number of states to keep, writes each new state into the entry returned by
+<code>Next()</code> and then calls <code>Advance()</code>. <code>Last()</code> must return the most recently advanced entry. To roll back, it calls
+<code>TryLoad(frame, ...)</code>, which must also move the store position so the next saved state comes right after the loaded
+one. <code>TryGet</code> and <code>Get</code> read a state without moving the position, <code>Seek</code> only moves the position and <code>Clear</code> discards
+all states. Use <a class="xref" href="../api/Backdash.Synchronizing.State.DefaultStateStore.html"><code>DefaultStateStore</code></a> as a reference.</p>
+<h2 id="reading-saved-states">Reading saved states</h2>
+<p><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html"><code>INetcodeSessionInfo</code></a> gives read access to the saved states in every session mode:</p>
+<table>
+<thead>
+<tr>
+<th>Member</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_GetSavedState_"><code>GetSavedState()</code></a></td>
+<td>The last saved state.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_GetSavedState_"><code>GetSavedState(Frame)</code></a></td>
+<td>The saved state of a frame, or <code>null</code> if it isn't stored.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_CurrentChecksum"><code>CurrentChecksum</code></a></td>
+<td>The checksum of the last saved state.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_CurrentStateSize"><code>CurrentStateSize</code></a></td>
+<td>The size of the last saved state.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_GetStateSnapshot_"><code>GetStateSnapshot()</code></a></td>
+<td>A copy of the last saved state.</td>
+</tr>
+<tr>
+<td><a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_GetStateSnapshot_"><code>GetStateSnapshot(Frame)</code></a></td>
+<td>A copy of the saved state of a frame, or <code>null</code>.</td>
+</tr>
+</tbody>
+</table>
+<p>A <a class="xref" href="../api/Backdash.Synchronizing.State.SavedState.html"><code>SavedState</code></a> has the <code>Frame</code>, the <code>Checksum</code>, the <code>Size</code> and the
+serialized bytes in <code>GameState</code>.</p>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>A <code>SavedState</code> is an entry of the store, and its buffer is reused for a later frame. Don't keep a reference to it:
+call <code>ToSnapshot()</code> (or use <code>GetStateSnapshot</code>) to get a copy.</p>
+</div>
+<p>Showing the checksum on screen is a simple way to check that two peers are in sync:</p>
+<pre><code class="lang-csharp">debugText = $&quot;Frame {session.CurrentFrame.Number} #{session.CurrentChecksum}&quot;;
+</code></pre>
+<h2 id="checksums">Checksums</h2>
+<p>The checksum of each saved state is used to compare states without comparing their bytes: by
+<a href="troubleshooting.html#use-synctest-to-find-desynchronization">SyncTest sessions</a> to detect a desync after a rollback, and
+by the <a href="#network-consistency-checks">network consistency checks</a> to compare states between peers.</p>
+<p>The default provider is <a class="xref" href="../api/Backdash.Synchronizing.State.Fletcher32ChecksumProvider.html"><code>Fletcher32ChecksumProvider</code></a>,
+an implementation of the <a href="https://en.wikipedia.org/wiki/Fletcher%27s_checksum">Fletcher-32</a> algorithm.</p>
+<p>To use another algorithm, implement <a class="xref" href="../api/Backdash.Synchronizing.State.IChecksumProvider.html"><code>IChecksumProvider</code></a>:</p>
+<pre><code class="lang-csharp">using Backdash;
+using Backdash.Synchronizing.State;
+
+public sealed class Fnv1AChecksumProvider : IChecksumProvider
+{
+    public Checksum Compute(ReadOnlySpan&lt;byte&gt; data)
+    {
+        if (data.IsEmpty) return Checksum.Empty;
+
+        var hash = 2166136261u;
+        foreach (var value in data)
+            hash = (hash ^ value) * 16777619u;
+
+        return new Checksum(hash);
+    }
+}
+</code></pre>
+<p>And register it with
+<a class="xref" href="../api/Backdash.NetcodeSessionBuilder-1.html#Backdash_NetcodeSessionBuilder_1_WithChecksumProvider_"><code>WithChecksumProvider</code></a>. There is also an overload
+that takes a <a class="xref" href="../api/Backdash.Synchronizing.State.ChecksumDelegate.html"><code>ChecksumDelegate</code></a>, a function that receives the
+state bytes and returns a <code>uint</code>:</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithChecksumProvider(new Fnv1AChecksumProvider())
+    // or .WithChecksumProvider&lt;Fnv1AChecksumProvider&gt;()
+    // or .WithChecksumProvider(data =&gt; MyHash(data))
+    .Build();
+</code></pre>
+<p>All peers must use the same provider, and it must be deterministic: the same bytes must always give the same value.</p>
+<div class="NOTE">
+<h5>Note</h5>
+<p>A checksum of <code>0</code> (<a class="xref" href="../api/Backdash.Checksum.html#Backdash_Checksum_Empty"><code>Checksum.Empty</code></a>) means &quot;no checksum&quot; for the consistency
+checks, so frames with an empty checksum are never compared.
+<a class="xref" href="../api/Backdash.Synchronizing.State.EmptyChecksumProvider.html"><code>EmptyChecksumProvider</code></a> always returns it, which turns
+the checksum calculation off.</p>
+</div>
+<h2 id="state-serialization-endianness">State serialization endianness</h2>
+<p><a class="xref" href="../api/Backdash.Options.NetcodeOptions.html#Backdash_Options_NetcodeOptions_StateSerializationEndianness"><code>StateSerializationEndianness</code></a> sets the byte order
+used by the <code>BinaryBufferWriter</code> and <code>BinaryBufferReader</code> passed to <code>SaveState</code> and <code>LoadState</code>. It defaults to
+<code>LittleEndian</code>. When set to <code>null</code>, the session uses the network endianness,
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_NetworkSerializationEndianness"><code>NetworkSerializationEndianness</code></a>
+(<code>BigEndian</code> by default).</p>
+<pre><code class="lang-csharp">using Backdash.Network;
+
+var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithStateSerializationEndianness(Endianness.LittleEndian)
+    .Build();
+</code></pre>
+<p>The saved state never leaves the machine, but its checksum does. Using the same endianness on every peer makes the
+state bytes, and so the checksums, the same on machines with a different native byte order. It also matters if you
+store <a href="#loading-frames-and-snapshots">snapshots</a> to load them on another machine. The endianness in use is available
+in <a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_StateSerializationEndianness"><code>INetcodeSessionInfo.StateSerializationEndianness</code></a>.</p>
+<h2 id="loading-frames-and-snapshots">Loading frames and snapshots</h2>
+<p>Besides the automatic rollbacks, you can load a state yourself, e.g. for a training mode that resets a combo, or to
+rewind a local match. Both ways below call your <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_LoadState_"><code>LoadState</code></a>
+callback and set <a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_CurrentFrame"><code>CurrentFrame</code></a> to the loaded frame.</p>
+<h3 id="loadframe">LoadFrame</h3>
+<p><a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadFrame_"><code>LoadFrame</code></a> loads a frame that is still in the state store. It returns
+<code>false</code> when the frame isn't stored anymore (see <a href="#how-many-states-are-kept">How many states are kept</a>), and <code>true</code>
+without loading anything when the frame is the current one.</p>
+<pre><code class="lang-csharp">// rewind 5 frames
+if (!session.LoadFrame(session.CurrentFrame - 5))
+    session.WriteLog(&quot;Frame not found&quot;);
+</code></pre>
+<p>How each session mode handles it:</p>
+<ul>
+<li><strong>Local:</strong> discards the inputs after the loaded frame, so the frames are simulated again with new inputs. The
+confirmed input history is also cut at the loaded frame. Passing <code>Frame.Null</code> resets the session to frame <code>0</code>
+(and clears the saved states and the input history).</li>
+<li><strong>Replay:</strong> used to play backwards. When the frame isn't stored, the replay is paused.</li>
+<li><strong>Spectator:</strong> loads the stored frame.</li>
+<li><strong>Remote and SyncTest:</strong> load the frame with the same code that runs the rollbacks.</li>
+</ul>
+<div class="WARNING">
+<h5>Warning</h5>
+<p>In a <code>Remote</code> session, loading a frame yourself is not synchronized with the other peers. Use it only in offline
+sessions.</p>
+</div>
+<h3 id="snapshots">Snapshots</h3>
+<p>A <a class="xref" href="../api/Backdash.Synchronizing.State.StateSnapshot.html"><code>StateSnapshot</code></a> is a copy of a saved state that doesn't depend on
+the state store: it has the <code>Frame</code>, the <code>Checksum</code> and the <code>State</code> bytes, and stays valid for as long as you keep it.
+Get one with <a class="xref" href="../api/Backdash.INetcodeSessionInfo.html#Backdash_INetcodeSessionInfo_GetStateSnapshot_"><code>GetStateSnapshot</code></a> and load it later with
+<a class="xref" href="../api/Backdash.INetcodeSession.html#Backdash_INetcodeSession_LoadSnapshot_"><code>LoadSnapshot</code></a>:</p>
+<pre><code class="lang-csharp">using Backdash.Synchronizing.State;
+
+StateSnapshot? snapshot = null;
+
+void HandleDebugKeys()
+{
+    if (keyboard.IsKeyPressed(Keys.C))
+        snapshot = session.GetStateSnapshot();
+    else if (keyboard.IsKeyPressed(Keys.V) &amp;&amp; snapshot is not null)
+        session.LoadSnapshot(snapshot);
+}
+</code></pre>
+<p>Because the snapshot holds only bytes, you can also store it and create it again later:</p>
+<pre><code class="lang-csharp">File.WriteAllBytes(&quot;snapshot.bin&quot;, snapshot.State);
+
+// ...
+
+var bytes = File.ReadAllBytes(&quot;snapshot.bin&quot;);
+var loaded = new StateSnapshot(snapshot.Frame, snapshot.Checksum, bytes);
+</code></pre>
+<p><code>LoadSnapshot</code> is supported by <code>Local</code>, <code>SyncTest</code> and <code>Replay</code> sessions. <code>Remote</code> and <code>Spectator</code> sessions throw an
+<code>InvalidOperationException</code>, as loading an arbitrary state would break the synchronization with the other peers.</p>
+<ul>
+<li><strong>Local:</strong> the saved states are cleared and the snapshot becomes the only saved state. A snapshot from a frame after
+the current one is loaded as the previous frame.</li>
+<li><strong>SyncTest:</strong> the pending frame verifications are discarded. A snapshot with no state bytes is ignored.</li>
+<li><strong>Replay:</strong> the replay continues from the snapshot frame. The state store is not changed.</li>
+</ul>
+<h2 id="viewing-the-state">Viewing the state</h2>
+<p>The saved state is just bytes. To turn it back into something readable, implement the optional
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_CreateState_"><code>CreateState</code></a> callback in your session handler. It receives the
+reader of a saved state and returns an object with its values:</p>
+<pre><code class="lang-csharp">using Backdash;
+using Backdash.Serialization;
+
+public class MyGameState
+{
+    public int Score;
+    public int Health;
+}
+
+public class MySessionHandler : INetcodeSessionHandler
+{
+    MyGameState currentGameState = new();
+
+    public void SaveState(Frame frame, ref readonly BinaryBufferWriter writer)
+    {
+        writer.Write(in currentGameState.Score);
+        writer.Write(in currentGameState.Health);
+    }
+
+    public void LoadState(Frame frame, ref readonly BinaryBufferReader reader)
+    {
+        currentGameState.Score = reader.ReadInt32();
+        currentGameState.Health = reader.ReadInt32();
+    }
+
+    public object? CreateState(Frame frame, ref readonly BinaryBufferReader reader) =&gt;
+        new MyGameState
+        {
+            Score = reader.ReadInt32(),
+            Health = reader.ReadInt32(),
+        };
+
+    /* ... */
+}
+</code></pre>
+<p>The default implementation returns <code>null</code>. <code>CreateState</code> is used by:</p>
+<ul>
+<li><strong>SyncTest sessions</strong>, to log and compare both states when a desync is found. See
+<a href="troubleshooting.html#use-synctest-to-find-desynchronization">Use SyncTest to Find Desynchronization</a>.</li>
+<li><strong>The state viewing extensions</strong> in <a class="xref" href="../api/Backdash.NetcodeSessionExtensions.html"><code>NetcodeSessionExtensions</code></a>:</li>
+</ul>
+<table>
+<thead>
+<tr>
+<th>Method</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>GetStateString(IStateStringParser? parser = null)</code></td>
+<td>The text representation of the last saved state.</td>
+</tr>
+<tr>
+<td><code>GetStateString(StateSnapshot, IStateStringParser? parser = null)</code></td>
+<td>The text representation of a snapshot.</td>
+</tr>
+<tr>
+<td><code>EnumerateSnapshots(Frame? frame = null)</code></td>
+<td>All stored states as snapshots, from the newest (or from <code>frame</code>) to the oldest.</td>
+</tr>
+<tr>
+<td><code>EnumerateStateStrings(Frame? frame = null, IStateStringParser? parser = null)</code></td>
+<td>The text representation of all stored states, newest first.</td>
+</tr>
+</tbody>
+</table>
+<p>The text methods return a <a class="xref" href="../api/Backdash.Synchronizing.State.StatePreview.html"><code>StatePreview</code></a> with the <code>Frame</code>, the
+<code>Checksum</code> and the <code>State</code> text:</p>
+<pre><code class="lang-csharp">foreach (var preview in session.EnumerateStateStrings().Take(3))
+{
+    Console.WriteLine($&quot;--&gt; State(Frame: {preview.Frame.Number}, Checksum: {preview.Checksum})&quot;);
+    Console.WriteLine(preview.State);
+}
+</code></pre>
+<p>The text is created by an <a class="xref" href="../api/Backdash.Synchronizing.State.IStateStringParser.html"><code>IStateStringParser</code></a> from the object
+returned by <code>CreateState</code>. When no parser is given, <code>IStateStringParser.Default</code> is used: it formats the object as JSON
+when the runtime supports dynamic code, and uses the object's <code>ToString()</code> otherwise (e.g. with Native AOT). For AOT,
+pass a <a class="xref" href="../api/Backdash.Synchronizing.State.JsonTypeInfoStateStringParser.html"><code>JsonTypeInfoStateStringParser</code></a> created from
+a source generated <code>JsonTypeInfo</code>.</p>
+<h2 id="network-consistency-checks">Network consistency checks</h2>
+<p>Rollbacks only fix wrong input predictions. If the simulation itself isn't deterministic, two peers can drift apart
+while receiving the same inputs. <code>Remote</code> sessions detect it by comparing state checksums with each peer:</p>
+<ol>
+<li>Every <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_ConsistencyCheckInterval"><code>ConsistencyCheckInterval</code></a>, a peer picks a
+frame <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_ConsistencyCheckDistance"><code>ConsistencyCheckDistance</code></a> frames before the
+last input received from the other peer, and asks for its checksum. Only frames confirmed by all players are
+compared, as only those can't change with a rollback.</li>
+<li>The other peer replies with its checksum of that frame.</li>
+<li>If the checksums are different, both peers are notified with a
+<a class="xref" href="../api/Backdash.PeerEvent.html"><code>PeerEvent.ChecksumMismatch</code></a> event.</li>
+</ol>
+<p>The checksums of the last frames are kept in a separate buffer, so they are available after the states are gone from
+the state store. Its size is the largest of the number of saved states and
+<a class="xref" href="../api/Backdash.Options.ProtocolOptions.html#Backdash_Options_ProtocolOptions_ConsistencyCheckStoreSize"><code>ConsistencyCheckStoreSize</code></a>, plus
+<code>ConsistencyCheckDistance</code>.</p>
+<table>
+<thead>
+<tr>
+<th>Option</th>
+<th>Default</th>
+<th>Description</th>
+</tr>
+</thead>
+<tbody>
+<tr>
+<td><code>ConsistencyCheckEnabled</code></td>
+<td><code>true</code></td>
+<td>Enables the consistency checks.</td>
+</tr>
+<tr>
+<td><code>ConsistencyCheckInterval</code></td>
+<td>1 second</td>
+<td>Time between checks. <code>TimeSpan.Zero</code> disables them.</td>
+</tr>
+<tr>
+<td><code>ConsistencyCheckDistance</code></td>
+<td><code>8</code></td>
+<td>How many frames before the last received input the checked frame is.</td>
+</tr>
+<tr>
+<td><code>ConsistencyCheckStoreSize</code></td>
+<td><code>250</code></td>
+<td>Minimum number of frame checksums kept for the checks.</td>
+</tr>
+<tr>
+<td><code>ConsistencyCheckTimeout</code></td>
+<td>10 seconds</td>
+<td>Max time without a successful check before the peer is disconnected. <code>TimeSpan.Zero</code> disables it.</td>
+</tr>
+</tbody>
+</table>
+<p>These options are in <a class="xref" href="../api/Backdash.Options.ProtocolOptions.html"><code>ProtocolOptions</code></a>. The builder has shortcuts for the
+most common ones:</p>
+<pre><code class="lang-csharp">var session = RollbackNetcode
+    .WithInputType&lt;MyGameInput&gt;()
+    .WithConsistencyCheck(true)
+    .WithConsistencyCheckInterval(TimeSpan.FromSeconds(2))
+    .ConfigureProtocol(protocol =&gt;
+    {
+        protocol.ConsistencyCheckDistance = 16;
+        protocol.ConsistencyCheckTimeout = TimeSpan.FromSeconds(20);
+    })
+    .ForRemote()
+    .Build();
+</code></pre>
+<p>A peer keeps asking for the same frame until it gets an answer, and only picks a newer frame when the asked one may be
+gone from the other peer's checksum buffer. When no check succeeds for <code>ConsistencyCheckTimeout</code>, the peer is
+disconnected.</p>
+<h3 id="when-the-checksums-dont-match">When the checksums don't match</h3>
+<p>On a mismatch, <a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnPeerEvent_"><code>OnPeerEvent</code></a> is called with a
+<a class="xref" href="../api/Backdash.PeerEvent.html"><code>PeerEvent.ChecksumMismatch</code></a> event. Its
+<a class="xref" href="../api/Backdash.PeerEventInfo.html#Backdash_PeerEventInfo_ChecksumMismatch"><code>ChecksumMismatch</code></a> property is a
+<a class="xref" href="../api/Backdash.ChecksumMismatchEventInfo.html"><code>ChecksumMismatchEventInfo</code></a> with the <code>MismatchFrame</code>, the <code>LocalChecksum</code>
+and the <code>RemoteChecksum</code>.</p>
+<pre><code class="lang-csharp">public void OnPeerEvent(NetcodePlayer player, in PeerEventInfo evt)
+{
+    if (evt.Type is PeerEvent.ChecksumMismatch)
+    {
+        var info = evt.ChecksumMismatch;
+        Console.WriteLine(
+            $&quot;Desync with {player} on frame {info.MismatchFrame.Number}: &quot; +
+            $&quot;local #{info.LocalChecksum} != remote #{info.RemoteChecksum}&quot;);
+    }
+}
+</code></pre>
+<p>What happens after the event depends on the connection:</p>
+<ul>
+<li><strong>With a player:</strong> the game can't continue, so the session is closed and
+<a class="xref" href="../api/Backdash.INetcodeSessionHandler.html#Backdash_INetcodeSessionHandler_OnSessionClose_"><code>OnSessionClose</code></a> is called.</li>
+<li><strong>With a spectator (on the host):</strong> only that spectator is disconnected; the match goes on.</li>
+<li><strong>In a spectator session:</strong> the spectator session is closed.</li>
+</ul>
+<div class="TIP">
+<h5>Tip</h5>
+<p>A mismatch in an online match is hard to debug. Run your game in a
+<a href="troubleshooting.html#use-synctest-to-find-desynchronization">SyncTest session</a> during development, which finds most
+desync causes locally, and log the saved states with <a href="#viewing-the-state"><code>CreateState</code></a>.</p>
+</div>
+
+</article>
+
+        <div class="contribution d-print-none">
+          <a href="https://github.com/Delta3-Studio/Backdash/blob/master/docfx/docs/state_management.md/#L1" class="edit-link">Edit this page</a>
+        </div>
+
+        <div class="next-article d-print-none border-top" id="nextArticle"></div>
+
+      </div>
+
+      <div class="affix">
+        <nav id="affix"></nav>
+      </div>
+    </main>
+
+    <div class="container-xxl search-results" id="search-results"></div>
+
+    <footer class="border-top text-secondary">
+      <div class="container-xxl">
+        <div class="flex-fill">
+          <span>Developed by <a href="http://delta3.studio/">Delta3</a> and <a href="https://lucasteles.dev/">Lucas Teles</a>.</span>
+        </div>
+      </div>
+    </footer>
+  </body>
+</html>
